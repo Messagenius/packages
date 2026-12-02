@@ -343,21 +343,51 @@ struct PickedMediaResult: Hashable, CustomStringConvertible {
   var path: String? = nil
   /// The PHAsset local identifier, if available.
   var id: String? = nil
+  /// The MIME type of the saved file.
+  var mimeType: String? = nil
+  /// The video length in milliseconds, or null for images.
+  var durationMs: Int64? = nil
+  /// The displayed width of the saved file in pixels, with rotation applied.
+  var width: Int64? = nil
+  /// The displayed height of the saved file in pixels, with rotation applied.
+  var height: Int64? = nil
+  /// The size of the saved file in bytes.
+  var fileSize: Int64? = nil
+  /// The path of a JPEG thumbnail, if one was requested.
+  var thumbnailPath: String? = nil
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> PickedMediaResult? {
     let path: String? = nilOrValue(pigeonVar_list[0])
     let id: String? = nilOrValue(pigeonVar_list[1])
+    let mimeType: String? = nilOrValue(pigeonVar_list[2])
+    let durationMs: Int64? = nilOrValue(pigeonVar_list[3])
+    let width: Int64? = nilOrValue(pigeonVar_list[4])
+    let height: Int64? = nilOrValue(pigeonVar_list[5])
+    let fileSize: Int64? = nilOrValue(pigeonVar_list[6])
+    let thumbnailPath: String? = nilOrValue(pigeonVar_list[7])
 
     return PickedMediaResult(
       path: path,
-      id: id
+      id: id,
+      mimeType: mimeType,
+      durationMs: durationMs,
+      width: width,
+      height: height,
+      fileSize: fileSize,
+      thumbnailPath: thumbnailPath
     )
   }
   func toList() -> [Any?] {
     return [
       path,
       id,
+      mimeType,
+      durationMs,
+      width,
+      height,
+      fileSize,
+      thumbnailPath,
     ]
   }
   static func == (lhs: PickedMediaResult, rhs: PickedMediaResult) -> Bool {
@@ -366,16 +396,29 @@ struct PickedMediaResult: Hashable, CustomStringConvertible {
     }
     return MessagesPigeonInternal.deepEquals(lhs.path, rhs.path)
       && MessagesPigeonInternal.deepEquals(lhs.id, rhs.id)
+      && MessagesPigeonInternal.deepEquals(lhs.mimeType, rhs.mimeType)
+      && MessagesPigeonInternal.deepEquals(lhs.durationMs, rhs.durationMs)
+      && MessagesPigeonInternal.deepEquals(lhs.width, rhs.width)
+      && MessagesPigeonInternal.deepEquals(lhs.height, rhs.height)
+      && MessagesPigeonInternal.deepEquals(lhs.fileSize, rhs.fileSize)
+      && MessagesPigeonInternal.deepEquals(lhs.thumbnailPath, rhs.thumbnailPath)
   }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine("PickedMediaResult")
     MessagesPigeonInternal.deepHash(value: path, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: id, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: mimeType, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: durationMs, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: width, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: height, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: fileSize, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: thumbnailPath, hasher: &hasher)
   }
 
   public var description: String {
-    return "PickedMediaResult(path: \(String(describing: path)), id: \(String(describing: id)))"
+    return
+      "PickedMediaResult(path: \(String(describing: path)), id: \(String(describing: id)), mimeType: \(String(describing: mimeType)), durationMs: \(String(describing: durationMs)), width: \(String(describing: width)), height: \(String(describing: height)), fileSize: \(String(describing: fileSize)), thumbnailPath: \(String(describing: thumbnailPath)))"
   }
 }
 
@@ -467,10 +510,13 @@ protocol ImagePickerApi {
     mediaSelectionOptions: MediaSelectionOptions,
     completion: @escaping (Result<[String], Error>) -> Void)
   /// Selects media with the given asset identifiers preselected and returns
-  /// each picked path with its asset identifier, or null if cancelled.
+  /// each picked path with its asset identifier and metadata, or null if
+  /// cancelled. A JPEG thumbnail no larger than [thumbnailMaxSize] is made for
+  /// each item when it is not null.
   func pickWithPreselection(
     options: MediaSelectionOptions, includeImages: Bool, includeVideo: Bool,
-    preselectedIds: [String], completion: @escaping (Result<[PickedMediaResult]?, Error>) -> Void)
+    preselectedIds: [String], thumbnailMaxSize: Int64?,
+    completion: @escaping (Result<[PickedMediaResult]?, Error>) -> Void)
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -592,7 +638,9 @@ class ImagePickerApiSetup {
       pickMediaChannel.setMessageHandler(nil)
     }
     /// Selects media with the given asset identifiers preselected and returns
-    /// each picked path with its asset identifier, or null if cancelled.
+    /// each picked path with its asset identifier and metadata, or null if
+    /// cancelled. A JPEG thumbnail no larger than [thumbnailMaxSize] is made for
+    /// each item when it is not null.
     let pickWithPreselectionChannel = FlutterBasicMessageChannel(
       name:
         "dev.flutter.pigeon.image_picker_ios.ImagePickerApi.pickWithPreselection\(channelSuffix)",
@@ -604,9 +652,10 @@ class ImagePickerApiSetup {
         let includeImagesArg = args[1] as! Bool
         let includeVideoArg = args[2] as! Bool
         let preselectedIdsArg = args[3] as! [String]
+        let thumbnailMaxSizeArg: Int64? = nilOrValue(args[4])
         api.pickWithPreselection(
           options: optionsArg, includeImages: includeImagesArg, includeVideo: includeVideoArg,
-          preselectedIds: preselectedIdsArg
+          preselectedIds: preselectedIdsArg, thumbnailMaxSize: thumbnailMaxSizeArg
         ) { result in
           switch result {
           case .success(let res):

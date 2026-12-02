@@ -11,6 +11,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -239,6 +240,7 @@ public class ImagePickerPluginTest {
         true,
         false,
         ids,
+        null,
         ResultCompat.asCompatCallback(reply -> null));
     verify(mockImagePickerDelegate)
         .chooseWithPreselectionFromGallery(
@@ -247,6 +249,7 @@ public class ImagePickerPluginTest {
             eq(true),
             eq(false),
             eq(ids),
+            isNull(),
             any());
   }
 
@@ -262,6 +265,7 @@ public class ImagePickerPluginTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;

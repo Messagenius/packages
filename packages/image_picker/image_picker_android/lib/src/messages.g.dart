@@ -436,14 +436,41 @@ class CacheRetrievalResult {
 
 /// A picked item and the content URI that can be passed back to preselect it.
 class PickedMediaResult {
-  PickedMediaResult({required this.path, this.id});
+  PickedMediaResult({
+    required this.path,
+    this.id,
+    this.mimeType,
+    this.durationMs,
+    this.width,
+    this.height,
+    this.fileSize,
+    this.thumbnailPath,
+  });
 
   String path;
 
   String? id;
 
+  /// The MIME type of the file at [path].
+  String? mimeType;
+
+  /// The length of a video, in milliseconds.
+  int? durationMs;
+
+  /// The width in pixels as displayed, with rotation applied.
+  int? width;
+
+  /// The height in pixels as displayed, with rotation applied.
+  int? height;
+
+  /// The size of the file at [path], in bytes.
+  int? fileSize;
+
+  /// The path of a JPEG thumbnail, when one was requested.
+  String? thumbnailPath;
+
   List<Object?> _toList() {
-    return <Object?>[path, id];
+    return <Object?>[path, id, mimeType, durationMs, width, height, fileSize, thumbnailPath];
   }
 
   Object encode() {
@@ -452,7 +479,16 @@ class PickedMediaResult {
 
   static PickedMediaResult decode(Object result) {
     result as List<Object?>;
-    return PickedMediaResult(path: result[0]! as String, id: result[1] as String?);
+    return PickedMediaResult(
+      path: result[0]! as String,
+      id: result[1] as String?,
+      mimeType: result[2] as String?,
+      durationMs: result[3] as int?,
+      width: result[4] as int?,
+      height: result[5] as int?,
+      fileSize: result[6] as int?,
+      thumbnailPath: result[7] as String?,
+    );
   }
 
   @override
@@ -464,7 +500,14 @@ class PickedMediaResult {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(path, other.path) && _deepEquals(id, other.id);
+    return _deepEquals(path, other.path) &&
+        _deepEquals(id, other.id) &&
+        _deepEquals(mimeType, other.mimeType) &&
+        _deepEquals(durationMs, other.durationMs) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(fileSize, other.fileSize) &&
+        _deepEquals(thumbnailPath, other.thumbnailPath);
   }
 
   @override
@@ -473,7 +516,7 @@ class PickedMediaResult {
 
   @override
   String toString() {
-    return 'PickedMediaResult(path: $path, id: $id)';
+    return 'PickedMediaResult(path: $path, id: $id, mimeType: $mimeType, durationMs: $durationMs, width: $width, height: $height, fileSize: $fileSize, thumbnailPath: $thumbnailPath)';
   }
 }
 
@@ -654,13 +697,16 @@ class ImagePickerApi {
   }
 
   /// Selects images and/or videos with [preselectedIds] already selected, and
-  /// returns their paths and content URIs, or null if the picker was cancelled.
+  /// returns their paths, content URIs and metadata, or null if the picker was
+  /// cancelled. A thumbnail no larger than [thumbnailMaxSize] is made for each
+  /// item when [thumbnailMaxSize] is not null.
   Future<List<PickedMediaResult>?> pickWithPreselection(
     MediaSelectionOptions mediaSelectionOptions,
     GeneralOptions generalOptions,
     bool includeImages,
     bool includeVideo,
     List<String> preselectedIds,
+    int? thumbnailMaxSize,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.image_picker_android.ImagePickerApi.pickWithPreselection$pigeonVar_messageChannelSuffix';
@@ -675,6 +721,7 @@ class ImagePickerApi {
       includeImages,
       includeVideo,
       preselectedIds,
+      thumbnailMaxSize,
     ]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 

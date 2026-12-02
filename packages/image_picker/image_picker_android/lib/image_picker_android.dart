@@ -244,9 +244,21 @@ class ImagePickerAndroid extends ImagePickerPlatform {
       options.type != PickerMediaType.video,
       options.type != PickerMediaType.image,
       options.preselectedIds,
+      options.thumbnailMaxSize,
     );
     return results
-        ?.map((PickedMediaResult result) => PickedMedia(file: XFile(result.path), id: result.id))
+        ?.map(
+          (PickedMediaResult result) => PickedMedia(
+            file: XFile(result.path),
+            id: result.id,
+            mimeType: result.mimeType,
+            duration: result.durationMs == null ? null : Duration(milliseconds: result.durationMs!),
+            width: result.width,
+            height: result.height,
+            fileSize: result.fileSize,
+            thumbnailPath: result.thumbnailPath,
+          ),
+        )
         .toList();
   }
 

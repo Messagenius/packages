@@ -341,7 +341,8 @@ abstract class ImagePickerPlatform extends PlatformInterface {
   /// already selected where the platform supports it.
   ///
   /// The default implementation falls back to a normal multi-selection pick,
-  /// ignores the preselected IDs, and returns every item with a null id.
+  /// ignores the preselected IDs, returns every item with a null id, and
+  /// returns null instead of an empty list.
   ///
   /// Returns null if the picker was cancelled, and an empty list if the user
   /// confirmed with nothing selected.
@@ -367,7 +368,7 @@ abstract class ImagePickerPlatform extends PlatformInterface {
     if (files.isEmpty) {
       return null;
     }
-    return files.map((XFile file) => PickedMedia(file: file)).toList();
+    return files.map((XFile file) => PickedMedia(file: file, mimeType: file.mimeType)).toList();
   }
 
   /// Returns true if the implementation supports [source].

@@ -924,6 +924,7 @@ class _FakeImagePickerApi implements ImagePickerApi {
     bool includeImages,
     bool includeVideo,
     List<String> preselectedIds,
+    int? thumbnailMaxSize,
   ) async {
     passedSelectionType = _SelectionType.preselection;
     passedMediaSelectionOptions = options;

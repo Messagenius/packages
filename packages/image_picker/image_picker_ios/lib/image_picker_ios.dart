@@ -203,11 +203,20 @@ class ImagePickerIOS extends ImagePickerPlatform {
       options.type != PickerMediaType.video,
       options.type != PickerMediaType.image,
       options.preselectedIds,
+      options.thumbnailMaxSize,
     );
     return results
         ?.map(
-          (PickedMediaResult r) =>
-              PickedMedia(file: r.path == null ? null : XFile(r.path!), id: r.id),
+          (PickedMediaResult r) => PickedMedia(
+            file: r.path == null ? null : XFile(r.path!),
+            id: r.id,
+            mimeType: r.mimeType,
+            duration: r.durationMs == null ? null : Duration(milliseconds: r.durationMs!),
+            width: r.width,
+            height: r.height,
+            fileSize: r.fileSize,
+            thumbnailPath: r.thumbnailPath,
+          ),
         )
         .toList();
   }

@@ -1,6 +1,7 @@
 ## 0.8.14
 
-* Adds support for `getMediaWithPreselection`.
+* Adds support for `getMediaWithPreselection`, including media metadata and
+  thumbnails.
 
 ## 0.8.13+16
 

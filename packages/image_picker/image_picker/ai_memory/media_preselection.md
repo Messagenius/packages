@@ -7,6 +7,7 @@ final List<PickedMedia>? picked = await ImagePicker().pickWithPreselection(
   type: PickerMediaType.any, // image | video | any
   preselectedIds: previousIds,
   limit: 10, // null or >= 2
+  thumbnailMaxSize: 512, // null = no thumbnails
 );
 if (picked == null) return; // cancelled: keep the stored selection
 final List<XFile> files = picked.map((PickedMedia m) => m.file ?? previousFilesById[m.id]).nonNulls.toList();
@@ -14,6 +15,20 @@ final List<String> ids = picked.map((PickedMedia m) => m.id).nonNulls.toList();
 ```
 
 `maxWidth`, `maxHeight`, `imageQuality` and `requestFullMetadata` apply to images only, as in `pickMultipleMedia`.
+
+## Metadata
+
+Every field describes the returned `file`, so it is null whenever `file` is null, and null when the platform can't read it. Reading a value or making a thumbnail never fails the pick.
+
+| Field | Meaning | iOS | Android |
+|-------|---------|-----|---------|
+| `mimeType` | e.g. `image/jpeg`, `video/mp4`; `isVideo` derives from it | file extension (`UTType`) | `ContentResolver.getType`, else file extension |
+| `duration` | videos only | `AVURLAsset` | `MediaMetadataRetriever` |
+| `width`, `height` | pixels as displayed (rotation applied); `aspectRatio` = width / height | ImageIO properties + EXIF orientation; video track `naturalSize` × `preferredTransform` | bitmap bounds + EXIF orientation; `MediaMetadataRetriever` size + rotation |
+| `fileSize` | bytes of `file` | file attributes | `File.length()` |
+| `thumbnailPath` | JPEG (quality 80), longest side ≤ `thumbnailMaxSize`, in the picker's temp folder; only when `thumbnailMaxSize` is set | made from the file (ImageIO / `AVAssetImageGenerator`); no photo-library permission | system thumbnail (`ContentResolver.loadThumbnail`, API 29+), else made from the file |
+
+Web, macOS, Windows and Linux (fallback): only `mimeType`, from `XFile.mimeType` (set on web, null on desktop).
 
 ## Result
 
@@ -54,6 +69,7 @@ final List<String> ids = picked.map((PickedMedia m) => m.id).nonNulls.toList();
 
 - No preselection on Android devices below SDK Extension 15 (check with `adb shell getprop build.version.extensions.r`), nor on web or desktop.
 - On Android, if `preselectedIds` is longer than `limit`, the picker's max is raised to the number of IDs (capped at the system max, usually 100) so all of them open selected. The user can then reselect items, or select others, up to that count, so the result can be larger than `limit`. IDs past the system max are not preselected.
+- iOS thumbnails are generated from the saved file, not taken from Photos' cache, because that needs photo-library permission.
 - On Android, lost-data recovery (`retrieveLostData`) returns paths without IDs.
 - Android URIs may lose read permission after the app restarts. If reopening with stored IDs stops preselecting, take a persistable URI permission.
 - The system picker runs out of process, so it can't be driven by `integration_test`. Use the example app's preselection button on a device.

@@ -2,6 +2,8 @@
 
 * Adds `getMediaWithPreselection`, `PickerMediaType`, `PickedMedia` and
   `PreselectionPickerOptions` for picking media with preselected items.
+  `PickedMedia` carries the MIME type, video duration, displayed size, byte
+  size and an optional thumbnail (`PreselectionPickerOptions.thumbnailMaxSize`).
 * Updates minimum supported SDK version to Flutter 3.44/Dart 3.12.
 
 ## 2.11.2
