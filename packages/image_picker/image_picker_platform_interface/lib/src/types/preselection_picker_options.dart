@@ -16,19 +16,24 @@ class PreselectionPickerOptions {
     this.imageOptions = const ImageOptions(),
     this.limit,
     this.preselectedIds = const <String>[],
+    this.thumbnailMaxSize,
   });
 
   /// Creates an instance with the given options.
   ///
-  /// Throws if limit is lower than 2.
+  /// Throws if limit is lower than 2 or thumbnailMaxSize is lower than 1.
   PreselectionPickerOptions.createAndValidate({
     required this.type,
     this.imageOptions = const ImageOptions(),
     this.limit,
     this.preselectedIds = const <String>[],
+    this.thumbnailMaxSize,
   }) {
     if (limit != null && limit! < 2) {
       throw ArgumentError.value(limit, 'limit', 'cannot be lower than 2');
+    }
+    if (thumbnailMaxSize != null && thumbnailMaxSize! < 1) {
+      throw ArgumentError.value(thumbnailMaxSize, 'thumbnailMaxSize', 'must be positive');
     }
   }
 
@@ -48,4 +53,11 @@ class PreselectionPickerOptions {
   ///
   /// Ignored by platforms that cannot preselect.
   final List<String> preselectedIds;
+
+  /// The maximum width and height, in pixels, of the JPEG thumbnail made for
+  /// each picked item. See [PickedMedia.thumbnailPath].
+  ///
+  /// Default null value means no thumbnails.
+  /// This value may be ignored by platforms that cannot support it.
+  final int? thumbnailMaxSize;
 }

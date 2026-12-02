@@ -566,12 +566,34 @@ data class CacheRetrievalResult(
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
-data class PickedMediaResult(val path: String, val id: String? = null) {
+data class PickedMediaResult(
+    val path: String,
+    val id: String? = null,
+    /** The MIME type of the file at [path]. */
+    val mimeType: String? = null,
+    /** The length of a video, in milliseconds. */
+    val durationMs: Long? = null,
+    /** The width in pixels as displayed, with rotation applied. */
+    val width: Long? = null,
+    /** The height in pixels as displayed, with rotation applied. */
+    val height: Long? = null,
+    /** The size of the file at [path], in bytes. */
+    val fileSize: Long? = null,
+    /** The path of a JPEG thumbnail, when one was requested. */
+    val thumbnailPath: String? = null
+) {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): PickedMediaResult {
       val path = pigeonVar_list[0] as String
       val id = pigeonVar_list[1] as String?
-      return PickedMediaResult(path, id)
+      val mimeType = pigeonVar_list[2] as String?
+      val durationMs = pigeonVar_list[3] as Long?
+      val width = pigeonVar_list[4] as Long?
+      val height = pigeonVar_list[5] as Long?
+      val fileSize = pigeonVar_list[6] as Long?
+      val thumbnailPath = pigeonVar_list[7] as String?
+      return PickedMediaResult(
+          path, id, mimeType, durationMs, width, height, fileSize, thumbnailPath)
     }
   }
 
@@ -579,6 +601,12 @@ data class PickedMediaResult(val path: String, val id: String? = null) {
     return listOf(
         path,
         id,
+        mimeType,
+        durationMs,
+        width,
+        height,
+        fileSize,
+        thumbnailPath,
     )
   }
 
@@ -591,18 +619,30 @@ data class PickedMediaResult(val path: String, val id: String? = null) {
     }
     val other = other as PickedMediaResult
     return MessagesPigeonUtils.deepEquals(this.path, other.path) &&
-        MessagesPigeonUtils.deepEquals(this.id, other.id)
+        MessagesPigeonUtils.deepEquals(this.id, other.id) &&
+        MessagesPigeonUtils.deepEquals(this.mimeType, other.mimeType) &&
+        MessagesPigeonUtils.deepEquals(this.durationMs, other.durationMs) &&
+        MessagesPigeonUtils.deepEquals(this.width, other.width) &&
+        MessagesPigeonUtils.deepEquals(this.height, other.height) &&
+        MessagesPigeonUtils.deepEquals(this.fileSize, other.fileSize) &&
+        MessagesPigeonUtils.deepEquals(this.thumbnailPath, other.thumbnailPath)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + MessagesPigeonUtils.deepHash(this.path)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.id)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.mimeType)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.durationMs)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.width)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.height)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.fileSize)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.thumbnailPath)
     return result
   }
 
   override fun toString(): String {
-    return "PickedMediaResult(path=$path, id=$id)"
+    return "PickedMediaResult(path=$path, id=$id, mimeType=$mimeType, durationMs=$durationMs, width=$width, height=$height, fileSize=$fileSize, thumbnailPath=$thumbnailPath)"
   }
 }
 
@@ -720,8 +760,9 @@ interface ImagePickerApi {
       callback: (Result<List<String>>) -> Unit
   )
   /**
-   * Selects images and/or videos with [preselectedIds] already selected, and returns their paths
-   * and content URIs, or null if the picker was cancelled.
+   * Selects images and/or videos with [preselectedIds] already selected, and returns their paths,
+   * content URIs and metadata, or null if the picker was cancelled. A thumbnail no larger than
+   * [thumbnailMaxSize] is made for each item when [thumbnailMaxSize] is not null.
    */
   fun pickWithPreselection(
       mediaSelectionOptions: MediaSelectionOptions,
@@ -729,6 +770,7 @@ interface ImagePickerApi {
       includeImages: Boolean,
       includeVideo: Boolean,
       preselectedIds: List<String>,
+      thumbnailMaxSize: Long?,
       callback: (Result<List<PickedMediaResult>?>) -> Unit
   )
   /** Returns results from a previous app session, if any. */
@@ -843,12 +885,14 @@ interface ImagePickerApi {
             val includeImagesArg = args[2] as Boolean
             val includeVideoArg = args[3] as Boolean
             val preselectedIdsArg = args[4] as List<String>
+            val thumbnailMaxSizeArg = args[5] as Long?
             api.pickWithPreselection(
                 mediaSelectionOptionsArg,
                 generalOptionsArg,
                 includeImagesArg,
                 includeVideoArg,
-                preselectedIdsArg) { result: Result<List<PickedMediaResult>?> ->
+                preselectedIdsArg,
+                thumbnailMaxSizeArg) { result: Result<List<PickedMediaResult>?> ->
                   val error = result.exceptionOrNull()
                   if (error != null) {
                     reply.reply(MessagesPigeonUtils.wrapError(error))

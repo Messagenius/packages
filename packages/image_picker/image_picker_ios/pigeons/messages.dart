@@ -8,6 +8,7 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/src/messages.g.dart',
     swiftOut: 'ios/image_picker_ios/Sources/image_picker_ios/messages.g.swift',
+    swiftOptions: SwiftOptions(fileSpecificClassNameComponent: 'Messages'),
     copyrightHeader: 'pigeons/copyright.txt',
   ),
 )
@@ -46,7 +47,16 @@ class SourceSpecification {
 }
 
 class PickedMediaResult {
-  PickedMediaResult(this.path, this.id);
+  PickedMediaResult(
+    this.path,
+    this.id,
+    this.mimeType,
+    this.durationMs,
+    this.width,
+    this.height,
+    this.fileSize,
+    this.thumbnailPath,
+  );
 
   /// The saved file path, or null for a kept preselected item, whose item
   /// provider PHPicker always returns empty.
@@ -54,6 +64,24 @@ class PickedMediaResult {
 
   /// The PHAsset local identifier, if available.
   String? id;
+
+  /// The MIME type of the saved file.
+  String? mimeType;
+
+  /// The video length in milliseconds, or null for images.
+  int? durationMs;
+
+  /// The displayed width of the saved file in pixels, with rotation applied.
+  int? width;
+
+  /// The displayed height of the saved file in pixels, with rotation applied.
+  int? height;
+
+  /// The size of the saved file in bytes.
+  int? fileSize;
+
+  /// The path of a JPEG thumbnail, if one was requested.
+  String? thumbnailPath;
 }
 
 @HostApi()
@@ -82,12 +110,15 @@ abstract class ImagePickerApi {
   List<String> pickMedia(MediaSelectionOptions mediaSelectionOptions);
 
   /// Selects media with the given asset identifiers preselected and returns
-  /// each picked path with its asset identifier, or null if cancelled.
+  /// each picked path with its asset identifier and metadata, or null if
+  /// cancelled. A JPEG thumbnail no larger than [thumbnailMaxSize] is made for
+  /// each item when it is not null.
   @async
   List<PickedMediaResult>? pickWithPreselection(
     MediaSelectionOptions options,
     bool includeImages,
     bool includeVideo,
     List<String> preselectedIds,
+    int? thumbnailMaxSize,
   );
 }

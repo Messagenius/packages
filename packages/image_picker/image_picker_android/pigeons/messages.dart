@@ -90,9 +90,36 @@ class CacheRetrievalResult {
 
 /// A picked item and the content URI that can be passed back to preselect it.
 class PickedMediaResult {
-  PickedMediaResult(this.path, this.id);
+  PickedMediaResult(
+    this.path,
+    this.id,
+    this.mimeType,
+    this.durationMs,
+    this.width,
+    this.height,
+    this.fileSize,
+    this.thumbnailPath,
+  );
   String path;
   String? id;
+
+  /// The MIME type of the file at [path].
+  String? mimeType;
+
+  /// The length of a video, in milliseconds.
+  int? durationMs;
+
+  /// The width in pixels as displayed, with rotation applied.
+  int? width;
+
+  /// The height in pixels as displayed, with rotation applied.
+  int? height;
+
+  /// The size of the file at [path], in bytes.
+  int? fileSize;
+
+  /// The path of a JPEG thumbnail, when one was requested.
+  String? thumbnailPath;
 }
 
 @HostApi()
@@ -123,7 +150,9 @@ abstract class ImagePickerApi {
   );
 
   /// Selects images and/or videos with [preselectedIds] already selected, and
-  /// returns their paths and content URIs, or null if the picker was cancelled.
+  /// returns their paths, content URIs and metadata, or null if the picker was
+  /// cancelled. A thumbnail no larger than [thumbnailMaxSize] is made for each
+  /// item when [thumbnailMaxSize] is not null.
   @async
   List<PickedMediaResult>? pickWithPreselection(
     MediaSelectionOptions mediaSelectionOptions,
@@ -131,6 +160,7 @@ abstract class ImagePickerApi {
     bool includeImages,
     bool includeVideo,
     List<String> preselectedIds,
+    int? thumbnailMaxSize,
   );
 
   /// Returns results from a previous app session, if any.

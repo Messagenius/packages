@@ -83,6 +83,7 @@ public class ImagePickerDelegateTest {
   @Mock Intent mockIntent;
   @Mock ImagePickerCache cache;
   @Mock ExecutorService mockExecutor;
+  @Mock PickedMediaReader mockPickedMediaReader;
 
   ImagePickerDelegate.FileUriResolver mockFileUriResolver;
   MockedStatic<File> mockStaticFile;
@@ -135,6 +136,10 @@ public class ImagePickerDelegateTest {
         .thenReturn("scaledPath");
 
     mockFileUriResolver = new MockFileUriResolver();
+    when(mockPickedMediaReader.read(anyString(), any(Uri.class), any()))
+        .thenAnswer(
+            invocation ->
+                pickedMedia(invocation.getArgument(0), invocation.getArgument(1).toString()));
 
     Uri mockUri = mock(Uri.class);
     when(mockIntent.getData()).thenReturn(mockUri);
@@ -1103,6 +1108,7 @@ public class ImagePickerDelegateTest {
               true,
               true,
               ids,
+              null,
               ResultCompat.asCompatCallback(reply -> null));
     }
   }
@@ -1117,6 +1123,7 @@ public class ImagePickerDelegateTest {
         true,
         false,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(reply -> null));
     assertEquals("image/*", capturePreselectionIntent().getType());
 
@@ -1127,6 +1134,7 @@ public class ImagePickerDelegateTest {
         false,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(reply -> null));
     assertEquals("video/*", capturePreselectionIntent().getType());
 
@@ -1137,6 +1145,7 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(reply -> null));
     assertNull(capturePreselectionIntent().getType());
   }
@@ -1173,14 +1182,15 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;
               assertTrue(reply.isSuccess());
               assertEquals(
                   Arrays.asList(
-                      new PickedMediaResult("scaledImagePath", imageUri.toString()),
-                      new PickedMediaResult("videoPath", videoUri.toString())),
+                      pickedMedia("scaledImagePath", imageUri.toString()),
+                      pickedMedia("videoPath", videoUri.toString())),
                   reply.getOrNull());
               return null;
             }));
@@ -1205,12 +1215,13 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;
               assertTrue(reply.isSuccess());
               assertEquals(
-                  Collections.singletonList(new PickedMediaResult("originalPath", uri.toString())),
+                  Collections.singletonList(pickedMedia("originalPath", uri.toString())),
                   reply.getOrNull());
               return null;
             }));
@@ -1231,6 +1242,7 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;
@@ -1257,6 +1269,7 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;
@@ -1281,6 +1294,7 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(reply -> null));
 
     final Boolean[] callbackCalled = new Boolean[1];
@@ -1290,6 +1304,7 @@ public class ImagePickerDelegateTest {
         true,
         true,
         Collections.emptyList(),
+        null,
         ResultCompat.asCompatCallback(
             reply -> {
               callbackCalled[0] = true;
@@ -1322,6 +1337,10 @@ public class ImagePickerDelegateTest {
     assertTrue(callbackCalled[0]);
   }
 
+  private static PickedMediaResult pickedMedia(String path, String id) {
+    return new PickedMediaResult(path, id, null, null, null, null, null, null);
+  }
+
   private void runExecutorInline() {
     Mockito.doAnswer(
             invocation -> {
@@ -1351,7 +1370,8 @@ public class ImagePickerDelegateTest {
         mockPermissionManager,
         mockFileUriResolver,
         mockFileUtils,
-        mockExecutor);
+        mockExecutor,
+        mockPickedMediaReader);
   }
 
   private ImagePickerDelegate createDelegateWithPendingCallbackAndOptions(
@@ -1371,7 +1391,8 @@ public class ImagePickerDelegateTest {
         mockPermissionManager,
         mockFileUriResolver,
         mockFileUtils,
-        mockExecutor);
+        mockExecutor,
+        mockPickedMediaReader);
   }
 
   private void assertIsAlreadyActiveError(FlutterError error) {

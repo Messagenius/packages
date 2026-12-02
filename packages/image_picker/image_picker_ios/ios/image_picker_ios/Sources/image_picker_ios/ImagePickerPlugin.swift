@@ -278,6 +278,7 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
     includeImages: Bool,
     includeVideo: Bool,
     preselectedIds: [String],
+    thumbnailMaxSize: Int64?,
     completion: @escaping (Result<[PickedMediaResult]?, Error>) -> Void
   ) {
     cancelInProgressCall()
@@ -293,16 +294,25 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
       }
       let keptIndexes = context?.keptIndexes ?? []
       var savedPaths = (paths ?? []).makeIterator()
-      completion(
-        .success(
-          ids.enumerated().map { index, id in
-            PickedMediaResult(path: keptIndexes.contains(index) ? nil : savedPaths.next(), id: id)
-          }))
+      let items = ids.enumerated().map { index, id in
+        (path: keptIndexes.contains(index) ? nil : savedPaths.next(), id: id)
+      }
+      Task.detached(priority: .userInitiated) {
+        let results = await PickedMediaMetadata.results(
+          for: items, thumbnailMaxSize: thumbnailMaxSize)
+        DispatchQueue.main.async {
+          completion(.success(results))
+        }
+      }
     }
     apply(options, to: context)
     context.includeImages = includeImages
     context.includeVideo = includeVideo
     context.preselectedIds = preselectedIds
+    // PHPicker rejects more preselected assets than its selection limit.
+    if context.maxItemCount > 0 {
+      context.maxItemCount = max(context.maxItemCount, preselectedIds.count)
+    }
 
     launchPHPicker(with: context)
   }

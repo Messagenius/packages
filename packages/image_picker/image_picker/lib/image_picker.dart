@@ -362,6 +362,11 @@ class ImagePicker {
   /// `maxWidth`, `maxHeight`, `imageQuality` and `requestFullMetadata` apply
   /// to images as in [pickMultipleMedia].
   ///
+  /// Each [PickedMedia] carries the file's MIME type, video duration, displayed
+  /// size and byte size. When `thumbnailMaxSize` is set, a JPEG thumbnail no
+  /// larger than that many pixels on its longest side is made for each item
+  /// (iOS and Android). It must be null or at least 1.
+  ///
   /// The `limit` parameter modifies the maximum number of items that can be
   /// selected. It must be null or at least 2. This value may be ignored by
   /// platforms that cannot support it.
@@ -380,12 +385,14 @@ class ImagePicker {
     double? maxHeight,
     int? imageQuality,
     bool requestFullMetadata = true,
+    int? thumbnailMaxSize,
   }) {
     return platform.getMediaWithPreselection(
       options: PreselectionPickerOptions.createAndValidate(
         type: type,
         preselectedIds: preselectedIds,
         limit: limit,
+        thumbnailMaxSize: thumbnailMaxSize,
         imageOptions: ImageOptions.createAndValidate(
           maxWidth: maxWidth,
           maxHeight: maxHeight,

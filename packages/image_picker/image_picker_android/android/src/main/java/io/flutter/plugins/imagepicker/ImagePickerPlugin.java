@@ -332,6 +332,7 @@ public class ImagePickerPlugin implements FlutterPlugin, ActivityAware, ImagePic
       boolean includeImages,
       boolean includeVideo,
       @NonNull List<String> preselectedIds,
+      @Nullable Long thumbnailMaxSize,
       @NonNull
           Function1<
                   ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>,
@@ -351,6 +352,7 @@ public class ImagePickerPlugin implements FlutterPlugin, ActivityAware, ImagePic
         includeImages,
         includeVideo,
         preselectedIds,
+        thumbnailMaxSize,
         callback);
   }
 
