@@ -334,6 +334,42 @@ abstract class ImagePickerPlatform extends PlatformInterface {
     throw UnimplementedError('getMultiVideoWithOptions() has not been implemented.');
   }
 
+  /// Returns a [List<PickedMedia>] with the media that was picked, each paired
+  /// with its native identifier.
+  ///
+  /// The items in [PreselectionPickerOptions.preselectedIds] are shown as
+  /// already selected where the platform supports it.
+  ///
+  /// The default implementation falls back to a normal multi-selection pick,
+  /// ignores the preselected IDs, and returns every item with a null id.
+  ///
+  /// Returns null if the picker was cancelled, and an empty list if the user
+  /// confirmed with nothing selected.
+  Future<List<PickedMedia>?> getMediaWithPreselection({
+    required PreselectionPickerOptions options,
+  }) async {
+    final List<XFile> files = switch (options.type) {
+      PickerMediaType.image => await getMultiImageWithOptions(
+        options: MultiImagePickerOptions(imageOptions: options.imageOptions, limit: options.limit),
+      ),
+      PickerMediaType.video => await getMultiVideoWithOptions(
+        options: MultiVideoPickerOptions(limit: options.limit),
+      ),
+      PickerMediaType.any => await getMedia(
+        options: MediaOptions(
+          imageOptions: options.imageOptions,
+          allowMultiple: true,
+          limit: options.limit,
+        ),
+      ),
+    };
+    // A normal picker can't be confirmed with nothing selected, so empty means cancelled.
+    if (files.isEmpty) {
+      return null;
+    }
+    return files.map((XFile file) => PickedMedia(file: file)).toList();
+  }
+
   /// Returns true if the implementation supports [source].
   ///
   /// Defaults to true for the original image sources, `gallery` and `camera`,

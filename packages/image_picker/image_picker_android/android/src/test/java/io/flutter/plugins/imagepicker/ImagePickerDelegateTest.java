@@ -8,6 +8,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -24,14 +25,20 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import androidx.annotation.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import kotlin.Result;
@@ -66,6 +73,8 @@ public class ImagePickerDelegateTest {
       new VideoSelectionOptions(null);
   private static final MediaSelectionOptions DEFAULT_MEDIA_OPTIONS =
       new MediaSelectionOptions(DEFAULT_IMAGE_OPTIONS);
+  private static final GeneralOptions PRESELECTION_GENERAL_OPTIONS =
+      new GeneralOptions(/* allowMultiple */ true, /* usePhotoPicker */ true, null);
 
   @Mock Activity mockActivity;
   @Mock ImageResizer mockImageResizer;
@@ -1060,6 +1069,275 @@ public class ImagePickerDelegateTest {
         ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_OK, mockIntent);
 
     assertTrue(callbackCalled[0]);
+  }
+
+  @Test
+  @Config(sdk = 35)
+  public void chooseWithPreselectionFromGallery_withSdkExtension15_addsPreselectedUris() {
+    launchPreselectionWithSdkExtension(15, Arrays.asList("content://media/1", "content://media/2"));
+
+    Intent intent = capturePreselectionIntent();
+    assertEquals(MediaStore.ACTION_PICK_IMAGES, intent.getAction());
+    assertEquals(
+        Arrays.asList(Uri.parse("content://media/1"), Uri.parse("content://media/2")),
+        intent.getParcelableArrayListExtra(MediaStore.EXTRA_PICKER_PRE_SELECTION_URIS, Uri.class));
+  }
+
+  @Test
+  @Config(sdk = 35)
+  public void chooseWithPreselectionFromGallery_belowSdkExtension15_doesNotAddPreselectedUris() {
+    launchPreselectionWithSdkExtension(14, Collections.singletonList("content://media/1"));
+
+    assertFalse(capturePreselectionIntent().hasExtra(MediaStore.EXTRA_PICKER_PRE_SELECTION_URIS));
+  }
+
+  private void launchPreselectionWithSdkExtension(int extensionVersion, List<String> ids) {
+    try (MockedStatic<SdkExtensions> extensions = Mockito.mockStatic(SdkExtensions.class)) {
+      extensions
+          .when(() -> SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R))
+          .thenReturn(extensionVersion);
+      createDelegate()
+          .chooseWithPreselectionFromGallery(
+              DEFAULT_MEDIA_OPTIONS,
+              PRESELECTION_GENERAL_OPTIONS,
+              true,
+              true,
+              ids,
+              ResultCompat.asCompatCallback(reply -> null));
+    }
+  }
+
+  @Test
+  @Config(sdk = 36)
+  public void chooseWithPreselectionFromGallery_setsIntentTypeForMediaType() {
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        false,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(reply -> null));
+    assertEquals("image/*", capturePreselectionIntent().getType());
+
+    delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        false,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(reply -> null));
+    assertEquals("video/*", capturePreselectionIntent().getType());
+
+    delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(reply -> null));
+    assertNull(capturePreselectionIntent().getType());
+  }
+
+  @Test
+  public void chooseWithPreselectionFromGallery_withClipData_returnsPathsAndUrisInOrder() {
+    runExecutorInline();
+    Uri imageUri = Uri.parse("content://media/image");
+    Uri videoUri = Uri.parse("content://media/video");
+    ClipData mockClipData = mock(ClipData.class);
+    ClipData.Item imageItem = mock(ClipData.Item.class);
+    ClipData.Item videoItem = mock(ClipData.Item.class);
+    when(imageItem.getUri()).thenReturn(imageUri);
+    when(videoItem.getUri()).thenReturn(videoUri);
+    when(mockClipData.getItemCount()).thenReturn(2);
+    when(mockClipData.getItemAt(0)).thenReturn(imageItem);
+    when(mockClipData.getItemAt(1)).thenReturn(videoItem);
+    when(mockIntent.getData()).thenReturn(null);
+    when(mockIntent.getClipData()).thenReturn(mockClipData);
+    ContentResolver mockContentResolver = mock(ContentResolver.class);
+    when(mockContentResolver.getType(imageUri)).thenReturn("image/jpeg");
+    when(mockContentResolver.getType(videoUri)).thenReturn("video/mp4");
+    when(mockActivity.getContentResolver()).thenReturn(mockContentResolver);
+    when(mockFileUtils.getPathFromUri(any(Context.class), eq(imageUri))).thenReturn("imagePath");
+    when(mockFileUtils.getPathFromUri(any(Context.class), eq(videoUri))).thenReturn("videoPath");
+    when(mockImageResizer.resizeImageIfNeeded("imagePath", WIDTH, null, 100))
+        .thenReturn("scaledImagePath");
+
+    final Boolean[] callbackCalled = new Boolean[1];
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        new MediaSelectionOptions(RESIZE_TRIGGERING_IMAGE_OPTIONS),
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isSuccess());
+              assertEquals(
+                  Arrays.asList(
+                      new PickedMediaResult("scaledImagePath", imageUri.toString()),
+                      new PickedMediaResult("videoPath", videoUri.toString())),
+                  reply.getOrNull());
+              return null;
+            }));
+    delegate.onActivityResult(
+        ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_OK, mockIntent);
+
+    assertTrue(callbackCalled[0]);
+    verify(mockImageResizer, never()).resizeImageIfNeeded(eq("videoPath"), any(), any(), anyInt());
+  }
+
+  @Test
+  public void chooseWithPreselectionFromGallery_withSingleUri_returnsOneItem() {
+    runExecutorInline();
+    Uri uri = Uri.parse("content://media/1");
+    when(mockIntent.getData()).thenReturn(uri);
+
+    final Boolean[] callbackCalled = new Boolean[1];
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isSuccess());
+              assertEquals(
+                  Collections.singletonList(new PickedMediaResult("originalPath", uri.toString())),
+                  reply.getOrNull());
+              return null;
+            }));
+    delegate.onActivityResult(
+        ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_OK, mockIntent);
+
+    assertTrue(callbackCalled[0]);
+  }
+
+  @Test
+  public void chooseWithPreselectionFromGallery_whenCanceled_finishesWithNull() {
+    runExecutorInline();
+    final Boolean[] callbackCalled = new Boolean[1];
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isSuccess());
+              assertNull(reply.getOrNull());
+              return null;
+            }));
+    delegate.onActivityResult(
+        ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_CANCELED, null);
+
+    assertTrue(callbackCalled[0]);
+  }
+
+  @Test
+  public void chooseWithPreselectionFromGallery_whenPathIsNull_finishesWithError() {
+    runExecutorInline();
+    when(mockFileUtils.getPathFromUri(any(Context.class), any(Uri.class))).thenReturn(null);
+
+    final Boolean[] callbackCalled = new Boolean[1];
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isFailure());
+              FlutterError error = (FlutterError) reply.exceptionOrNull();
+              assertEquals("no_valid_media_uri", error.getCode());
+              return null;
+            }));
+    delegate.onActivityResult(
+        ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_OK, mockIntent);
+
+    assertTrue(callbackCalled[0]);
+  }
+
+  @Test
+  public void
+      chooseWithPreselectionFromGallery_whenPendingResultExists_finishesWithAlreadyActiveError() {
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(reply -> null));
+
+    final Boolean[] callbackCalled = new Boolean[1];
+    delegate.chooseWithPreselectionFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isFailure());
+              assertIsAlreadyActiveError((FlutterError) reply.exceptionOrNull());
+              return null;
+            }));
+
+    assertTrue(callbackCalled[0]);
+  }
+
+  @Test
+  public void chooseMediaFromGallery_stillCompletesPathCallback() {
+    runExecutorInline();
+    final Boolean[] callbackCalled = new Boolean[1];
+    ImagePickerDelegate delegate = createDelegate();
+    delegate.chooseMediaFromGallery(
+        DEFAULT_MEDIA_OPTIONS,
+        PRESELECTION_GENERAL_OPTIONS,
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isSuccess());
+              assertEquals(Collections.singletonList("originalPath"), reply.getOrNull());
+              return null;
+            }));
+    delegate.onActivityResult(
+        ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY, Activity.RESULT_OK, mockIntent);
+
+    assertTrue(callbackCalled[0]);
+  }
+
+  private void runExecutorInline() {
+    Mockito.doAnswer(
+            invocation -> {
+              ((Runnable) invocation.getArgument(0)).run();
+              return null;
+            })
+        .when(mockExecutor)
+        .execute(any(Runnable.class));
+  }
+
+  private Intent capturePreselectionIntent() {
+    ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+    verify(mockActivity, Mockito.atLeastOnce())
+        .startActivityForResult(
+            intentCaptor.capture(), eq(ImagePickerDelegate.REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY));
+    return intentCaptor.getValue();
   }
 
   private ImagePickerDelegate createDelegate() {

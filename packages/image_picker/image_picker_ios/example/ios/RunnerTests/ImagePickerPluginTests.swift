@@ -448,6 +448,120 @@ struct ImagePickerPluginTests {
       creator.lastConfiguration?.preferredAssetRepresentationMode == .current)
   }
 
+  private func preselectionOptions(limit: Int64? = nil) -> MediaSelectionOptions {
+    MediaSelectionOptions(
+      maxSize: MaxSize(), requestFullMetadata: false, allowMultiple: true, limit: limit)
+  }
+
+  private func pluginWithRecordingPHPicker() -> (ImagePickerPlugin, RecordingPHPickerCreator) {
+    let creator = RecordingPHPickerCreator()
+    creator.picker = PHPickerViewController(configuration: PHPickerConfiguration())
+    let plugin = ImagePickerPlugin(
+      viewProvider: StubViewProvider(viewController: UIViewController()))
+    plugin.phPickerCreator = creator
+    return (plugin, creator)
+  }
+
+  @Test func pickWithPreselectionSetsPreselectedIdsAndLimit() {
+    let (plugin, creator) = pluginWithRecordingPHPicker()
+    plugin.pickWithPreselection(
+      options: preselectionOptions(limit: 5), includeImages: true, includeVideo: false,
+      preselectedIds: ["a", "b"]
+    ) { _ in }
+    #expect(creator.lastConfiguration?.preselectedAssetIdentifiers == ["a", "b"])
+    #expect(creator.lastConfiguration?.selectionLimit == 5)
+  }
+
+  @Test func pickWithPreselectionWithoutIdsPreselectsNothing() {
+    let (plugin, creator) = pluginWithRecordingPHPicker()
+    plugin.pickWithPreselection(
+      options: preselectionOptions(), includeImages: true, includeVideo: true, preselectedIds: []
+    ) { _ in }
+    #expect(creator.lastConfiguration?.preselectedAssetIdentifiers == [])
+  }
+
+  @Test(arguments: [(true, false), (false, true), (true, true)])
+  func pickWithPreselectionSetsMediaTypes(includeImages: Bool, includeVideo: Bool) {
+    let plugin = ImagePickerPlugin(viewProvider: StubViewProvider())
+    plugin.pickWithPreselection(
+      options: preselectionOptions(), includeImages: includeImages, includeVideo: includeVideo,
+      preselectedIds: []
+    ) { _ in }
+    #expect(plugin.callContext?.includeImages == includeImages)
+    #expect(plugin.callContext?.includeVideo == includeVideo)
+  }
+
+  @Test func pickMultiImageDoesNotPreselect() {
+    let (plugin, creator) = pluginWithRecordingPHPicker()
+    plugin.pickMultiImage(
+      maxSize: MaxSize(), imageQuality: nil, requestFullMetadata: false, limit: nil
+    ) { _ in }
+    #expect(creator.lastConfiguration?.preselectedAssetIdentifiers == [])
+  }
+
+  @Test func pickWithPreselectionReturnsPickedIdsInResultOrder() async throws {
+    let tiffURL = try #require(
+      ImagePickerTestImages.bundle.url(forResource: "tiffImage", withExtension: "tiff"))
+    let pngURL = try #require(
+      ImagePickerTestImages.bundle.url(forResource: "pngImage", withExtension: "png"))
+    let items = [
+      FakePickerItem(itemProvider: NSItemProvider(contentsOf: tiffURL)!, assetIdentifier: "x"),
+      FakePickerItem(itemProvider: NSItemProvider(contentsOf: pngURL)!, assetIdentifier: nil),
+    ]
+    let plugin = ImagePickerPlugin(viewProvider: StubViewProvider())
+    let picker = PHPickerViewController(configuration: PHPickerConfiguration())
+    let result = await withCheckedContinuation {
+      (continuation: CheckedContinuation<Result<[PickedMediaResult]?, Error>, Never>) in
+      plugin.pickWithPreselection(
+        options: preselectionOptions(), includeImages: true, includeVideo: false,
+        preselectedIds: []
+      ) { continuation.resume(returning: $0) }
+      plugin.processPickerResults(items, from: picker)
+      #expect(plugin.callContext?.pickedIds == ["x", nil])
+    }
+    let picked = try #require(try result.get())
+    #expect(picked.count == 2)
+    #expect(picked.map(\.id) == ["x", nil])
+  }
+
+  @Test func pickWithPreselectionPairsPathsWithPickedIds() async {
+    let plugin = ImagePickerPlugin(viewProvider: StubViewProvider())
+    await confirmation("result") { confirmed in
+      plugin.pickWithPreselection(
+        options: preselectionOptions(), includeImages: true, includeVideo: true,
+        preselectedIds: []
+      ) { result in
+        guard case .success(let picked) = result else {
+          Issue.record("Expected success, got \(result)")
+          return
+        }
+        #expect(picked == [PickedMediaResult(path: "a", id: "x"), PickedMediaResult(path: "b")])
+        confirmed()
+      }
+      plugin.callContext?.pickedIds = ["x", nil]
+      plugin.sendCallResult(withSavedPathList: ["a", "b"])
+    }
+  }
+
+  @Test func pickWithPreselectionForwardsErrors() async {
+    let plugin = ImagePickerPlugin(viewProvider: StubViewProvider())
+    await confirmation("error") { confirmed in
+      plugin.pickWithPreselection(
+        options: preselectionOptions(), includeImages: true, includeVideo: true,
+        preselectedIds: []
+      ) { result in
+        guard case .failure(let error as PigeonError) = result else {
+          Issue.record("Expected invalid_image, got \(result)")
+          return
+        }
+        #expect(error.code == "invalid_image")
+        confirmed()
+      }
+      plugin.sendCallResult(
+        with: PigeonError(code: "invalid_image", message: nil, details: nil))
+    }
+  }
+
   @Test func pickImageInvalidResultWhenMultiplePathsReturned() async {
     let plugin = ImagePickerPlugin(viewProvider: StubViewProvider())
     await confirmation("one result") { confirmed in

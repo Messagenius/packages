@@ -187,6 +187,31 @@ class ImagePickerIOS extends ImagePickerPlatform {
         .toList();
   }
 
+  @override
+  Future<List<PickedMedia>?> getMediaWithPreselection({
+    required PreselectionPickerOptions options,
+  }) async {
+    final MaxSize maxSize = _imageOptionsToMaxSizeWithValidation(options.imageOptions);
+    final List<PickedMediaResult>? results = await _hostApi.pickWithPreselection(
+      MediaSelectionOptions(
+        maxSize: maxSize,
+        imageQuality: options.imageOptions.imageQuality,
+        requestFullMetadata: options.imageOptions.requestFullMetadata,
+        allowMultiple: true,
+        limit: options.limit,
+      ),
+      options.type != PickerMediaType.video,
+      options.type != PickerMediaType.image,
+      options.preselectedIds,
+    );
+    return results
+        ?.map(
+          (PickedMediaResult r) =>
+              PickedMedia(file: r.path == null ? null : XFile(r.path!), id: r.id),
+        )
+        .toList();
+  }
+
   MaxSize _imageOptionsToMaxSizeWithValidation(ImageOptions imageOptions) {
     final double? maxHeight = imageOptions.maxHeight;
     final double? maxWidth = imageOptions.maxWidth;

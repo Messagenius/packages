@@ -336,6 +336,49 @@ struct SourceSpecification: Hashable, CustomStringConvertible {
   }
 }
 
+/// Generated class from Pigeon that represents data sent in messages.
+struct PickedMediaResult: Hashable, CustomStringConvertible {
+  /// The saved file path, or null for a kept preselected item, whose item
+  /// provider PHPicker always returns empty.
+  var path: String? = nil
+  /// The PHAsset local identifier, if available.
+  var id: String? = nil
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PickedMediaResult? {
+    let path: String? = nilOrValue(pigeonVar_list[0])
+    let id: String? = nilOrValue(pigeonVar_list[1])
+
+    return PickedMediaResult(
+      path: path,
+      id: id
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      path,
+      id,
+    ]
+  }
+  static func == (lhs: PickedMediaResult, rhs: PickedMediaResult) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.path, rhs.path)
+      && MessagesPigeonInternal.deepEquals(lhs.id, rhs.id)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PickedMediaResult")
+    MessagesPigeonInternal.deepHash(value: path, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: id, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PickedMediaResult(path: \(String(describing: path)), id: \(String(describing: id)))"
+  }
+}
+
 private class MessagesPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -357,6 +400,8 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       return MediaSelectionOptions.fromList(self.readValue() as! [Any?])
     case 133:
       return SourceSpecification.fromList(self.readValue() as! [Any?])
+    case 134:
+      return PickedMediaResult.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -379,6 +424,9 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? SourceSpecification {
       super.writeByte(133)
+      super.writeValue(value.toList())
+    } else if let value = value as? PickedMediaResult {
+      super.writeByte(134)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -418,6 +466,11 @@ protocol ImagePickerApi {
   func pickMedia(
     mediaSelectionOptions: MediaSelectionOptions,
     completion: @escaping (Result<[String], Error>) -> Void)
+  /// Selects media with the given asset identifiers preselected and returns
+  /// each picked path with its asset identifier, or null if cancelled.
+  func pickWithPreselection(
+    options: MediaSelectionOptions, includeImages: Bool, includeVideo: Bool,
+    preselectedIds: [String], completion: @escaping (Result<[PickedMediaResult]?, Error>) -> Void)
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -537,6 +590,34 @@ class ImagePickerApiSetup {
       }
     } else {
       pickMediaChannel.setMessageHandler(nil)
+    }
+    /// Selects media with the given asset identifiers preselected and returns
+    /// each picked path with its asset identifier, or null if cancelled.
+    let pickWithPreselectionChannel = FlutterBasicMessageChannel(
+      name:
+        "dev.flutter.pigeon.image_picker_ios.ImagePickerApi.pickWithPreselection\(channelSuffix)",
+      binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      pickWithPreselectionChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let optionsArg = args[0] as! MediaSelectionOptions
+        let includeImagesArg = args[1] as! Bool
+        let includeVideoArg = args[2] as! Bool
+        let preselectedIdsArg = args[3] as! [String]
+        api.pickWithPreselection(
+          options: optionsArg, includeImages: includeImagesArg, includeVideo: includeVideoArg,
+          preselectedIds: preselectedIdsArg
+        ) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      pickWithPreselectionChannel.setMessageHandler(nil)
     }
   }
 }

@@ -57,6 +57,9 @@ class _MyHomePageState extends State<MyHomePage> {
   final TextEditingController maxHeightController = TextEditingController();
   final TextEditingController qualityController = TextEditingController();
   final TextEditingController limitController = TextEditingController();
+  PickerMediaType _preselectionType = PickerMediaType.image;
+  List<String> _preselectedIds = <String>[];
+  Map<String, XFile> _pickedFilesById = <String, XFile>{};
 
   Future<void> _playVideo(XFile? file) async {
     if (file != null && mounted) {
@@ -185,6 +188,40 @@ class _MyHomePageState extends State<MyHomePage> {
           }
         });
       }
+    }
+  }
+
+  Future<void> _onPickWithPreselection() async {
+    await _controller?.setVolume(0.0);
+    try {
+      final List<PickedMedia>? picked = await _picker.pickWithPreselection(
+        type: _preselectionType,
+        preselectedIds: _preselectedIds,
+      );
+      if (picked == null) {
+        return;
+      }
+      final files = <XFile>[];
+      final filesById = <String, XFile>{};
+      for (final PickedMedia media in picked) {
+        final XFile? file = media.file ?? _pickedFilesById[media.id];
+        if (file == null) {
+          continue;
+        }
+        files.add(file);
+        if (media.id != null) {
+          filesById[media.id!] = file;
+        }
+      }
+      setState(() {
+        _mediaFileList = files;
+        _pickedFilesById = filesById;
+        _preselectedIds = picked.map((PickedMedia media) => media.id).nonNulls.toList();
+      });
+    } catch (e) {
+      setState(() {
+        _pickImageError = e;
+      });
     }
   }
 
@@ -346,6 +383,7 @@ class _MyHomePageState extends State<MyHomePage> {
       ),
       floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: <Widget>[
           Semantics(
             label: 'image_picker_example_from_gallery',
@@ -398,6 +436,34 @@ class _MyHomePageState extends State<MyHomePage> {
               heroTag: 'multipleMedia',
               tooltip: 'Pick multiple items',
               child: const Icon(Icons.photo_library_outlined),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 16.0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                DropdownButton<PickerMediaType>(
+                  value: _preselectionType,
+                  onChanged: (PickerMediaType? type) => setState(() {
+                    _preselectionType = type!;
+                  }),
+                  items: <DropdownMenuItem<PickerMediaType>>[
+                    for (final PickerMediaType type in PickerMediaType.values)
+                      DropdownMenuItem<PickerMediaType>(value: type, child: Text(type.name)),
+                  ],
+                ),
+                const SizedBox(width: 8.0),
+                FloatingActionButton(
+                  onPressed: () {
+                    isVideo = false;
+                    _onPickWithPreselection();
+                  },
+                  heroTag: 'preselection',
+                  tooltip: 'Pick with preselection (${_preselectedIds.length} preselected)',
+                  child: const Icon(Icons.checklist),
+                ),
+              ],
             ),
           ),
           if (_picker.supportsImageSource(ImageSource.camera))

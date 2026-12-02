@@ -88,6 +88,13 @@ class CacheRetrievalResult {
   final List<String> paths;
 }
 
+/// A picked item and the content URI that can be passed back to preselect it.
+class PickedMediaResult {
+  PickedMediaResult(this.path, this.id);
+  String path;
+  String? id;
+}
+
 @HostApi()
 abstract class ImagePickerApi {
   /// Selects images and returns their paths.
@@ -113,6 +120,17 @@ abstract class ImagePickerApi {
   List<String> pickMedia(
     MediaSelectionOptions mediaSelectionOptions,
     GeneralOptions generalOptions,
+  );
+
+  /// Selects images and/or videos with [preselectedIds] already selected, and
+  /// returns their paths and content URIs, or null if the picker was cancelled.
+  @async
+  List<PickedMediaResult>? pickWithPreselection(
+    MediaSelectionOptions mediaSelectionOptions,
+    GeneralOptions generalOptions,
+    bool includeImages,
+    bool includeVideo,
+    List<String> preselectedIds,
   );
 
   /// Returns results from a previous app session, if any.

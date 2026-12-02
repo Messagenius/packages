@@ -326,6 +326,35 @@ public class ImagePickerPlugin implements FlutterPlugin, ActivityAware, ImagePic
   }
 
   @Override
+  public void pickWithPreselection(
+      @NonNull MediaSelectionOptions mediaSelectionOptions,
+      @NonNull GeneralOptions generalOptions,
+      boolean includeImages,
+      boolean includeVideo,
+      @NonNull List<String> preselectedIds,
+      @NonNull
+          Function1<
+                  ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>,
+                  @NotNull Unit>
+              callback) {
+    ImagePickerDelegate delegate = getImagePickerDelegate();
+    if (delegate == null) {
+      ResultUtilsKt.completeWithError(
+          callback,
+          new FlutterError(
+              "no_activity", "image_picker plugin requires a foreground activity.", null));
+      return;
+    }
+    delegate.chooseWithPreselectionFromGallery(
+        mediaSelectionOptions,
+        generalOptions,
+        includeImages,
+        includeVideo,
+        preselectedIds,
+        callback);
+  }
+
+  @Override
   public void pickVideos(
       @NonNull SourceSpecification source,
       @NonNull VideoSelectionOptions options,

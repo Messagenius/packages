@@ -48,6 +48,15 @@ final class ImagePickerMethodCallContext {
 
   /// Whether the picker should include videos in the list.
   var includeVideo = false
+
+  /// PHAsset local identifiers to show as already selected in PHPicker.
+  var preselectedIds: [String] = []
+
+  /// PHAsset local identifiers of the picked items, in picker result order.
+  var pickedIds: [String?]?
+
+  /// Indexes in `pickedIds` of kept preselected items, which have no saved path.
+  var keptIndexes: Set<Int> = []
 }
 
 /// iOS implementation of the image_picker plugin.
@@ -126,6 +135,7 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
   func launchPHPicker(with context: ImagePickerMethodCallContext) {
     var config = PHPickerConfiguration(photoLibrary: PHPhotoLibrary.shared())
     config.selectionLimit = context.maxItemCount
+    config.preselectedAssetIdentifiers = context.preselectedIds
     config.preferredAssetRepresentationMode = .current
     var filters: [PHPickerFilter] = []
     if context.includeImages {
@@ -256,19 +266,56 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
         completion(.success(paths ?? []))
       }
     }
-    context.maxSize = mediaSelectionOptions.maxSize
-    context.imageQuality = mediaSelectionOptions.imageQuality
-    context.requestFullMetadata = mediaSelectionOptions.requestFullMetadata
+    apply(mediaSelectionOptions, to: context)
     context.includeImages = true
     context.includeVideo = true
-    let limit = mediaSelectionOptions.limit
-    if !mediaSelectionOptions.allowMultiple {
-      context.maxItemCount = 1
-    } else if let limit {
-      context.maxItemCount = Int(limit)
-    }
 
     launchPHPicker(with: context)
+  }
+
+  func pickWithPreselection(
+    options: MediaSelectionOptions,
+    includeImages: Bool,
+    includeVideo: Bool,
+    preselectedIds: [String],
+    completion: @escaping (Result<[PickedMediaResult]?, Error>) -> Void
+  ) {
+    cancelInProgressCall()
+    let context = ImagePickerMethodCallContext { _, _ in }
+    context.result = { [weak context] paths, error in
+      if let error {
+        completion(.failure(error))
+        return
+      }
+      guard let ids = context?.pickedIds, !ids.isEmpty else {
+        completion(.success(nil))
+        return
+      }
+      let keptIndexes = context?.keptIndexes ?? []
+      var savedPaths = (paths ?? []).makeIterator()
+      completion(
+        .success(
+          ids.enumerated().map { index, id in
+            PickedMediaResult(path: keptIndexes.contains(index) ? nil : savedPaths.next(), id: id)
+          }))
+    }
+    apply(options, to: context)
+    context.includeImages = includeImages
+    context.includeVideo = includeVideo
+    context.preselectedIds = preselectedIds
+
+    launchPHPicker(with: context)
+  }
+
+  private func apply(_ options: MediaSelectionOptions, to context: ImagePickerMethodCallContext) {
+    context.maxSize = options.maxSize
+    context.imageQuality = options.imageQuality
+    context.requestFullMetadata = options.requestFullMetadata
+    if !options.allowMultiple {
+      context.maxItemCount = 1
+    } else if let limit = options.limit {
+      context.maxItemCount = Int(limit)
+    }
   }
 
   func pickVideo(
@@ -478,10 +525,20 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
   @available(iOS 14, *)
   func processPickerResults(_ results: [PickerItem], from picker: PHPickerViewController) {
     picker.dismiss(animated: true, completion: nil)
+    callContext?.pickedIds = results.map { $0.assetIdentifier }
     if results.isEmpty {
       sendCallResult(withSavedPathList: nil)
       return
     }
+    // PHPicker returns empty item providers for preselected assets the user kept.
+    let preselectedIds = callContext?.preselectedIds ?? []
+    let keptIndexes = Set(
+      results.indices.filter {
+        results[$0].itemProvider.registeredTypeIdentifiers.isEmpty
+          && results[$0].assetIdentifier.map(preselectedIds.contains) == true
+      })
+    callContext?.keptIndexes = keptIndexes
+    let resultsToSave = results.indices.filter { !keptIndexes.contains($0) }.map { results[$0] }
     var saveQueue: OperationQueue? = OperationQueue()
     saveQueue?.name = "Flutter Save Image Queue"
     saveQueue?.qualityOfService = .userInitiated
@@ -491,7 +548,7 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
     let maxHeight = currentCallContext?.maxSize?.height
     let desiredImageQuality = self.desiredImageQuality(currentCallContext?.imageQuality)
     let requestFullMetadata = currentCallContext?.requestFullMetadata ?? false
-    var pathList = [String?](repeating: nil, count: results.count)
+    var pathList = [String?](repeating: nil, count: resultsToSave.count)
     var saveError: PigeonError?
     // savedPathBlock runs concurrently on PHPicker's private queue, and the
     // main-queue operation reads both values. The Objective-C implementation
@@ -511,7 +568,7 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
       saveQueue = nil
     }
 
-    for (index, result) in results.enumerated() {
+    for (index, result) in resultsToSave.enumerated() {
       guard
         let saveOperation = PHPickerSaveImageToPathOperation(
           result: result,

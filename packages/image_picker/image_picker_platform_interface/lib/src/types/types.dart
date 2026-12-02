@@ -12,6 +12,9 @@ export 'media_selection_type.dart';
 export 'multi_image_picker_options.dart';
 export 'multi_video_picker_options.dart';
 export 'picked_file/picked_file.dart';
+export 'picked_media.dart';
+export 'picker_media_type.dart';
+export 'preselection_picker_options.dart';
 export 'retrieve_type.dart';
 
 /// Denotes that an image is being picked.

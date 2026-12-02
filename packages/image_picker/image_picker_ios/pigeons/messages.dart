@@ -45,6 +45,17 @@ class SourceSpecification {
   SourceCamera camera;
 }
 
+class PickedMediaResult {
+  PickedMediaResult(this.path, this.id);
+
+  /// The saved file path, or null for a kept preselected item, whose item
+  /// provider PHPicker always returns empty.
+  String? path;
+
+  /// The PHAsset local identifier, if available.
+  String? id;
+}
+
 @HostApi()
 abstract class ImagePickerApi {
   @async
@@ -69,4 +80,14 @@ abstract class ImagePickerApi {
   /// Selects images and videos and returns their paths.
   @async
   List<String> pickMedia(MediaSelectionOptions mediaSelectionOptions);
+
+  /// Selects media with the given asset identifiers preselected and returns
+  /// each picked path with its asset identifier, or null if cancelled.
+  @async
+  List<PickedMediaResult>? pickWithPreselection(
+    MediaSelectionOptions options,
+    bool includeImages,
+    bool includeVideo,
+    List<String> preselectedIds,
+  );
 }

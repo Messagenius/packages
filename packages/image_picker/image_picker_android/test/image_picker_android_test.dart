@@ -769,6 +769,117 @@ void main() {
     });
   });
 
+  group('#getMediaWithPreselection', () {
+    test('maps each type to includeImages and includeVideo', () async {
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.image),
+      );
+      expect(api.passedIncludeImages, true);
+      expect(api.passedIncludeVideo, false);
+
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.video),
+      );
+      expect(api.passedIncludeImages, false);
+      expect(api.passedIncludeVideo, true);
+
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.any),
+      );
+      expect(api.passedIncludeImages, true);
+      expect(api.passedIncludeVideo, true);
+    });
+
+    test('passes ids, limit and image options through', () async {
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(
+          type: PickerMediaType.any,
+          imageOptions: ImageOptions(maxWidth: 10.0, maxHeight: 20.0, imageQuality: 70),
+          limit: 5,
+          preselectedIds: <String>['content://a', 'content://b'],
+        ),
+      );
+
+      expect(api.lastCall, _LastPickType.preselection);
+      expect(api.passedPreselectedIds, <String>['content://a', 'content://b']);
+      expect(api.limit, 5);
+      expect(api.passedImageOptions?.maxWidth, 10.0);
+      expect(api.passedImageOptions?.maxHeight, 20.0);
+      expect(api.passedImageOptions?.quality, 70);
+    });
+
+    test('passes default options', () async {
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.image),
+      );
+
+      expect(api.passedPreselectedIds, isEmpty);
+      expect(api.limit, null);
+      expect(api.passedImageOptions?.maxWidth, null);
+      expect(api.passedImageOptions?.maxHeight, null);
+      expect(api.passedImageOptions?.quality, 100);
+    });
+
+    test('always uses the Android Photo Picker and allows multiple', () async {
+      picker.useAndroidPhotoPicker = false;
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.image),
+      );
+
+      expect(api.passedPhotoPickerFlag, true);
+      expect(api.passedAllowMultiple, true);
+    });
+
+    test('maps results to PickedMedia keeping path and id', () async {
+      api.returnValue = <PickedMediaResult>[
+        PickedMediaResult(path: '/a.jpg', id: 'content://a'),
+        PickedMediaResult(path: '/b.mp4'),
+      ];
+
+      final List<PickedMedia>? media = await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.any),
+      );
+
+      expect(media!.length, 2);
+      expect(media[0].file?.path, '/a.jpg');
+      expect(media[0].id, 'content://a');
+      expect(media[1].file?.path, '/b.mp4');
+      expect(media[1].id, null);
+    });
+
+    test('handles an empty response', () async {
+      expect(
+        await picker.getMediaWithPreselection(
+          options: const PreselectionPickerOptions(type: PickerMediaType.image),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('does not accept an invalid imageQuality argument', () {
+      expect(
+        () => picker.getMediaWithPreselection(
+          options: const PreselectionPickerOptions(
+            type: PickerMediaType.image,
+            imageOptions: ImageOptions(imageQuality: 101),
+          ),
+        ),
+        throwsArgumentError,
+      );
+      expect(api.lastCall, null);
+    });
+
+    test('does not accept an invalid limit argument', () {
+      expect(
+        () => picker.getMediaWithPreselection(
+          options: const PreselectionPickerOptions(type: PickerMediaType.image, limit: 1),
+        ),
+        throwsArgumentError,
+      );
+      expect(api.lastCall, null);
+    });
+  });
+
   group('#getImageFromSource', () {
     test('calls the method correctly', () async {
       const fakePath = '/foo.jpg';
@@ -900,7 +1011,7 @@ void main() {
   });
 }
 
-enum _LastPickType { image, video }
+enum _LastPickType { image, video, preselection }
 
 class _FakeImagePickerApi implements ImagePickerApi {
   // The value to return.
@@ -913,6 +1024,9 @@ class _FakeImagePickerApi implements ImagePickerApi {
   bool? passedAllowMultiple;
   bool? passedPhotoPickerFlag;
   int? limit;
+  bool? passedIncludeImages;
+  bool? passedIncludeVideo;
+  List<String>? passedPreselectedIds;
   _LastPickType? lastCall;
 
   @override
@@ -941,6 +1055,25 @@ class _FakeImagePickerApi implements ImagePickerApi {
     passedAllowMultiple = generalOptions.allowMultiple;
     limit = generalOptions.limit;
     return returnValue as List<String>? ?? <String>[];
+  }
+
+  @override
+  Future<List<PickedMediaResult>?> pickWithPreselection(
+    MediaSelectionOptions mediaSelectionOptions,
+    GeneralOptions generalOptions,
+    bool includeImages,
+    bool includeVideo,
+    List<String> preselectedIds,
+  ) async {
+    lastCall = _LastPickType.preselection;
+    passedImageOptions = mediaSelectionOptions.imageSelectionOptions;
+    passedPhotoPickerFlag = generalOptions.usePhotoPicker;
+    passedAllowMultiple = generalOptions.allowMultiple;
+    limit = generalOptions.limit;
+    passedIncludeImages = includeImages;
+    passedIncludeVideo = includeVideo;
+    passedPreselectedIds = preselectedIds;
+    return returnValue as List<PickedMediaResult>? ?? <PickedMediaResult>[];
   }
 
   @override

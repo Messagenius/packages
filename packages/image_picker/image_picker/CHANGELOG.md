@@ -1,5 +1,7 @@
-## NEXT
+## 1.3.0
 
+* Adds `pickWithPreselection`, which reopens the gallery with previously
+  picked items already selected (iOS 15+, and Android with SDK Extension 15+).
 * Updates minimum supported SDK version to Flutter 3.44/Dart 3.12.
 * Updates README to reflect that the latest version of `image_picker_ios`
   requires iOS 15.

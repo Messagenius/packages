@@ -434,6 +434,49 @@ class CacheRetrievalResult {
   }
 }
 
+/// A picked item and the content URI that can be passed back to preselect it.
+class PickedMediaResult {
+  PickedMediaResult({required this.path, this.id});
+
+  String path;
+
+  String? id;
+
+  List<Object?> _toList() {
+    return <Object?>[path, id];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PickedMediaResult decode(Object result) {
+    result as List<Object?>;
+    return PickedMediaResult(path: result[0]! as String, id: result[1] as String?);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PickedMediaResult || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(path, other.path) && _deepEquals(id, other.id);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PickedMediaResult(path: $path, id: $id)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -471,6 +514,9 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is CacheRetrievalResult) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
+    } else if (value is PickedMediaResult) {
+      buffer.putUint8(139);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -502,6 +548,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return CacheRetrievalError.decode(readValue(buffer)!);
       case 138:
         return CacheRetrievalResult.decode(readValue(buffer)!);
+      case 139:
+        return PickedMediaResult.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -603,6 +651,39 @@ class ImagePickerApi {
       isNullValid: false,
     );
     return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  /// Selects images and/or videos with [preselectedIds] already selected, and
+  /// returns their paths and content URIs, or null if the picker was cancelled.
+  Future<List<PickedMediaResult>?> pickWithPreselection(
+    MediaSelectionOptions mediaSelectionOptions,
+    GeneralOptions generalOptions,
+    bool includeImages,
+    bool includeVideo,
+    List<String> preselectedIds,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.image_picker_android.ImagePickerApi.pickWithPreselection$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[
+      mediaSelectionOptions,
+      generalOptions,
+      includeImages,
+      includeVideo,
+      preselectedIds,
+    ]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return (pigeonVar_replyValue as List<Object?>?)?.cast<PickedMediaResult>();
   }
 
   /// Returns results from a previous app session, if any.

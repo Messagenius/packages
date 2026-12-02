@@ -1,0 +1,51 @@
+// Copyright 2013 The Flutter Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import 'package:flutter/foundation.dart';
+
+import 'image_options.dart';
+import 'picker_media_type.dart';
+
+/// Specifies options for [ImagePickerPlatform.getMediaWithPreselection].
+@immutable
+class PreselectionPickerOptions {
+  /// Creates an instance with the given options.
+  const PreselectionPickerOptions({
+    required this.type,
+    this.imageOptions = const ImageOptions(),
+    this.limit,
+    this.preselectedIds = const <String>[],
+  });
+
+  /// Creates an instance with the given options.
+  ///
+  /// Throws if limit is lower than 2.
+  PreselectionPickerOptions.createAndValidate({
+    required this.type,
+    this.imageOptions = const ImageOptions(),
+    this.limit,
+    this.preselectedIds = const <String>[],
+  }) {
+    if (limit != null && limit! < 2) {
+      throw ArgumentError.value(limit, 'limit', 'cannot be lower than 2');
+    }
+  }
+
+  /// The kind of media to show.
+  final PickerMediaType type;
+
+  /// Options that will apply to images upon selection.
+  final ImageOptions imageOptions;
+
+  /// The maximum number of items to select.
+  ///
+  /// Default null value means no limit.
+  /// This value may be ignored by platforms that cannot support it.
+  final int? limit;
+
+  /// Native identifiers of items to show as already selected.
+  ///
+  /// Ignored by platforms that cannot preselect.
+  final List<String> preselectedIds;
+}

@@ -7,12 +7,16 @@ package io.flutter.plugins.imagepicker;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.ext.SdkExtensions;
 import android.provider.MediaStore;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 final class ImagePickerUtils {
   private static final int API_LEVEL_36 = 36;
@@ -75,6 +79,33 @@ final class ImagePickerUtils {
       return MediaStore.getPickImagesMaxLimit();
     } else {
       return Integer.MAX_VALUE;
+    }
+  }
+
+  /**
+   * Preselects {@code ids} (content URIs) in the system photo picker. The extra ships in Android 16
+   * and, through SDK Extension 15, on Android 11-15; elsewhere the intent is left unchanged.
+   *
+   * <p>The picker throws if it gets more preselected URIs than {@link
+   * MediaStore#EXTRA_PICK_IMAGES_MAX}, so the max is raised to the preselected count, and the
+   * preselection is cut to {@link MediaStore#getPickImagesMaxLimit()}.
+   *
+   * @see MediaStore.EXTRA_PICKER_PRE_SELECTION_URIS
+   */
+  @SuppressLint({"NewApi", "InlinedApi", "ClassVerificationFailure"})
+  static void putPreselectedUris(Intent intent, List<String> ids) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 15
+        && MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
+      int systemMax = MediaStore.getPickImagesMaxLimit();
+      ArrayList<Uri> uris = new ArrayList<>();
+      for (String id : ids.subList(0, Math.min(ids.size(), systemMax))) {
+        uris.add(Uri.parse(id));
+      }
+      if (uris.size() > intent.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, systemMax)) {
+        intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, uris.size());
+      }
+      intent.putParcelableArrayListExtra(MediaStore.EXTRA_PICKER_PRE_SELECTION_URIS, uris);
     }
   }
 

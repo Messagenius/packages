@@ -230,6 +230,27 @@ class ImagePickerAndroid extends ImagePickerPlatform {
   }
 
   @override
+  Future<List<PickedMedia>?> getMediaWithPreselection({
+    required PreselectionPickerOptions options,
+  }) async {
+    final mediaOptions = MediaOptions(
+      imageOptions: options.imageOptions,
+      allowMultiple: true,
+      limit: options.limit,
+    );
+    final List<PickedMediaResult>? results = await _hostApi.pickWithPreselection(
+      _mediaOptionsToMediaSelectionOptions(mediaOptions),
+      _mediaOptionsToGeneralOptions(mediaOptions)..usePhotoPicker = true,
+      options.type != PickerMediaType.video,
+      options.type != PickerMediaType.image,
+      options.preselectedIds,
+    );
+    return results
+        ?.map((PickedMediaResult result) => PickedMedia(file: XFile(result.path), id: result.id))
+        .toList();
+  }
+
+  @override
   Future<XFile?> getVideo({
     required ImageSource source,
     CameraDevice preferredCameraDevice = CameraDevice.rear,

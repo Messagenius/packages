@@ -561,6 +561,51 @@ data class CacheRetrievalResult(
   }
 }
 
+/**
+ * A picked item and the content URI that can be passed back to preselect it.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PickedMediaResult(val path: String, val id: String? = null) {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PickedMediaResult {
+      val path = pigeonVar_list[0] as String
+      val id = pigeonVar_list[1] as String?
+      return PickedMediaResult(path, id)
+    }
+  }
+
+  fun toList(): List<Any?> {
+    return listOf(
+        path,
+        id,
+    )
+  }
+
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PickedMediaResult
+    return MessagesPigeonUtils.deepEquals(this.path, other.path) &&
+        MessagesPigeonUtils.deepEquals(this.id, other.id)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.path)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.id)
+    return result
+  }
+
+  override fun toString(): String {
+    return "PickedMediaResult(path=$path, id=$id)"
+  }
+}
+
 private open class MessagesPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -593,6 +638,9 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       138.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let { CacheRetrievalResult.fromList(it) }
+      }
+      139.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let { PickedMediaResult.fromList(it) }
       }
       else -> super.readValueOfType(type, buffer)
     }
@@ -640,6 +688,10 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(138)
         writeValue(stream, value.toList())
       }
+      is PickedMediaResult -> {
+        stream.write(139)
+        writeValue(stream, value.toList())
+      }
       else -> super.writeValue(stream, value)
     }
   }
@@ -666,6 +718,18 @@ interface ImagePickerApi {
       mediaSelectionOptions: MediaSelectionOptions,
       generalOptions: GeneralOptions,
       callback: (Result<List<String>>) -> Unit
+  )
+  /**
+   * Selects images and/or videos with [preselectedIds] already selected, and returns their paths
+   * and content URIs, or null if the picker was cancelled.
+   */
+  fun pickWithPreselection(
+      mediaSelectionOptions: MediaSelectionOptions,
+      generalOptions: GeneralOptions,
+      includeImages: Boolean,
+      includeVideo: Boolean,
+      preselectedIds: List<String>,
+      callback: (Result<List<PickedMediaResult>?>) -> Unit
   )
   /** Returns results from a previous app session, if any. */
   fun retrieveLostResults(): CacheRetrievalResult?
@@ -760,6 +824,39 @@ interface ImagePickerApi {
                 reply.reply(MessagesPigeonUtils.wrapResult(data))
               }
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel =
+            BasicMessageChannel<Any?>(
+                binaryMessenger,
+                "dev.flutter.pigeon.image_picker_android.ImagePickerApi.pickWithPreselection$separatedMessageChannelSuffix",
+                codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val mediaSelectionOptionsArg = args[0] as MediaSelectionOptions
+            val generalOptionsArg = args[1] as GeneralOptions
+            val includeImagesArg = args[2] as Boolean
+            val includeVideoArg = args[3] as Boolean
+            val preselectedIdsArg = args[4] as List<String>
+            api.pickWithPreselection(
+                mediaSelectionOptionsArg,
+                generalOptionsArg,
+                includeImagesArg,
+                includeVideoArg,
+                preselectedIdsArg) { result: Result<List<PickedMediaResult>?> ->
+                  val error = result.exceptionOrNull()
+                  if (error != null) {
+                    reply.reply(MessagesPigeonUtils.wrapError(error))
+                  } else {
+                    val data = result.getOrNull()
+                    reply.reply(MessagesPigeonUtils.wrapResult(data))
+                  }
+                }
           }
         } else {
           channel.setMessageHandler(null)

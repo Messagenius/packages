@@ -23,6 +23,9 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding;
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding;
 import io.flutter.embedding.engine.plugins.lifecycle.HiddenLifecycleReference;
 import io.flutter.plugin.common.BinaryMessenger;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -224,6 +227,51 @@ public class ImagePickerPluginTest {
             eq(mediaSelectionOptions),
             eq(GENERAL_OPTIONS_ALLOW_MULTIPLE_DONT_USE_PHOTO_PICKER),
             any());
+  }
+
+  @Test
+  public void pickWithPreselection_invokesChooseWithPreselectionFromGallery() {
+    MediaSelectionOptions mediaSelectionOptions = new MediaSelectionOptions(DEFAULT_IMAGE_OPTIONS);
+    List<String> ids = Arrays.asList("content://a", "content://b");
+    plugin.pickWithPreselection(
+        mediaSelectionOptions,
+        GENERAL_OPTIONS_ALLOW_MULTIPLE_USE_PHOTO_PICKER_WITH_LIMIT,
+        true,
+        false,
+        ids,
+        ResultCompat.asCompatCallback(reply -> null));
+    verify(mockImagePickerDelegate)
+        .chooseWithPreselectionFromGallery(
+            eq(mediaSelectionOptions),
+            eq(GENERAL_OPTIONS_ALLOW_MULTIPLE_USE_PHOTO_PICKER_WITH_LIMIT),
+            eq(true),
+            eq(false),
+            eq(ids),
+            any());
+  }
+
+  @Test
+  public void
+      pickWithPreselection_whenActivityIsNull_finishesWithForegroundActivityRequiredError() {
+    ImagePickerPlugin imagePickerPluginWithNullActivity =
+        new ImagePickerPlugin(mockImagePickerDelegate, null);
+    final Boolean[] callbackCalled = new Boolean[1];
+    imagePickerPluginWithNullActivity.pickWithPreselection(
+        DEFAULT_MEDIA_OPTIONS,
+        GENERAL_OPTIONS_ALLOW_MULTIPLE_USE_PHOTO_PICKER,
+        true,
+        true,
+        Collections.emptyList(),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              callbackCalled[0] = true;
+              assertTrue(reply.isFailure());
+              FlutterError error = (FlutterError) reply.exceptionOrNull();
+              assertEquals("no_activity", error.getCode());
+              return null;
+            }));
+    assertTrue(callbackCalled[0]);
+    verifyNoInteractions(mockImagePickerDelegate);
   }
 
   @Test

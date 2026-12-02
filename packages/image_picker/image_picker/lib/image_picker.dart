@@ -13,6 +13,8 @@ export 'package:image_picker_platform_interface/image_picker_platform_interface.
         LostData,
         LostDataResponse,
         PickedFile,
+        PickedMedia,
+        PickerMediaType,
         RetrieveType,
         XFile,
         kTypeImage,
@@ -341,6 +343,56 @@ class ImagePicker {
   Future<List<XFile>> pickMultiVideo({Duration? maxDuration, int? limit}) {
     return platform.getMultiVideoWithOptions(
       options: MultiVideoPickerOptions(maxDuration: maxDuration, limit: limit),
+    );
+  }
+
+  /// Returns a [List<PickedMedia>] with the media that was picked from the
+  /// gallery, each paired with its native identifier.
+  ///
+  /// `type` controls whether images, videos or both are shown.
+  ///
+  /// Items whose identifiers are in `preselectedIds` are shown as already
+  /// selected. Pass the [PickedMedia.id] values from a previous call to reopen
+  /// the picker with the same selection. Preselection is supported on iOS 15+
+  /// and on Android when the photo picker is at SDK Extension 15 or higher
+  /// (all Android 16 devices, and Android 11-15 devices with an updated photo
+  /// picker). Elsewhere a normal picker is shown; Android still returns IDs,
+  /// while other platforms return a null [PickedMedia.id].
+  ///
+  /// `maxWidth`, `maxHeight`, `imageQuality` and `requestFullMetadata` apply
+  /// to images as in [pickMultipleMedia].
+  ///
+  /// The `limit` parameter modifies the maximum number of items that can be
+  /// selected. It must be null or at least 2. This value may be ignored by
+  /// platforms that cannot support it.
+  ///
+  /// Returns null if the picker was cancelled; keep the previous selection.
+  /// Returns an empty list if the user confirmed with nothing selected
+  /// (Android only; iOS reports this as cancelled).
+  ///
+  /// On iOS, [PickedMedia.file] is null for preselected items the user kept;
+  /// reuse the file from the earlier pick with the same [PickedMedia.id].
+  Future<List<PickedMedia>?> pickWithPreselection({
+    required PickerMediaType type,
+    List<String> preselectedIds = const <String>[],
+    int? limit,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    bool requestFullMetadata = true,
+  }) {
+    return platform.getMediaWithPreselection(
+      options: PreselectionPickerOptions.createAndValidate(
+        type: type,
+        preselectedIds: preselectedIds,
+        limit: limit,
+        imageOptions: ImageOptions.createAndValidate(
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+          imageQuality: imageQuality,
+          requestFullMetadata: requestFullMetadata,
+        ),
+      ),
     );
   }
 

@@ -1114,5 +1114,69 @@ void main() {
         verify(mockPlatform.supportsImageSource(ImageSource.camera));
       });
     });
+
+    group('#pickWithPreselection', () {
+      test('forwards type, ids, limit and image options to the platform', () async {
+        when(
+          mockPlatform.getMediaWithPreselection(options: anyNamed('options')),
+        ).thenAnswer((Invocation _) async => <PickedMedia>[]);
+
+        await ImagePicker().pickWithPreselection(
+          type: PickerMediaType.video,
+          preselectedIds: <String>['a', 'b'],
+          limit: 3,
+          maxWidth: 10.0,
+          maxHeight: 20.0,
+          imageQuality: 70,
+          requestFullMetadata: false,
+        );
+
+        final options =
+            verify(
+                  mockPlatform.getMediaWithPreselection(options: captureAnyNamed('options')),
+                ).captured.single
+                as PreselectionPickerOptions;
+        expect(options.type, PickerMediaType.video);
+        expect(options.preselectedIds, <String>['a', 'b']);
+        expect(options.limit, 3);
+        expect(options.imageOptions.maxWidth, 10.0);
+        expect(options.imageOptions.maxHeight, 20.0);
+        expect(options.imageOptions.imageQuality, 70);
+        expect(options.imageOptions.requestFullMetadata, isFalse);
+      });
+
+      test('returns the platform result unchanged', () async {
+        final result = <PickedMedia>[
+          PickedMedia(file: XFile('/a.jpg'), id: 'x'),
+          PickedMedia(file: XFile('/b.mp4')),
+        ];
+        when(
+          mockPlatform.getMediaWithPreselection(options: anyNamed('options')),
+        ).thenAnswer((Invocation _) async => result);
+
+        expect(await ImagePicker().pickWithPreselection(type: PickerMediaType.any), same(result));
+      });
+
+      test('throws for limit lower than 2', () {
+        final picker = ImagePicker();
+        expect(
+          () => picker.pickWithPreselection(type: PickerMediaType.image, limit: 0),
+          throwsArgumentError,
+        );
+        expect(
+          () => picker.pickWithPreselection(type: PickerMediaType.image, limit: 1),
+          throwsArgumentError,
+        );
+        verifyNever(mockPlatform.getMediaWithPreselection(options: anyNamed('options')));
+      });
+
+      test('throws for invalid imageQuality without calling the platform', () {
+        expect(
+          () => ImagePicker().pickWithPreselection(type: PickerMediaType.image, imageQuality: 101),
+          throwsArgumentError,
+        );
+        verifyNever(mockPlatform.getMediaWithPreselection(options: anyNamed('options')));
+      });
+    });
   });
 }

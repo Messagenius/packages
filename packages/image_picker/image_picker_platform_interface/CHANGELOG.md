@@ -1,5 +1,7 @@
-## NEXT
+## 2.12.0
 
+* Adds `getMediaWithPreselection`, `PickerMediaType`, `PickedMedia` and
+  `PreselectionPickerOptions` for picking media with preselected items.
 * Updates minimum supported SDK version to Flutter 3.44/Dart 3.12.
 
 ## 2.11.2

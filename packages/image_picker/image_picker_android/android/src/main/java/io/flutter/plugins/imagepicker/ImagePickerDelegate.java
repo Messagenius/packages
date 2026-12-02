@@ -99,21 +99,30 @@ public class ImagePickerDelegate
   private static class PendingCallState {
     public final @Nullable ImageSelectionOptions imageOptions;
     public final @Nullable VideoSelectionOptions videoOptions;
-    public final @NonNull Function1<
+    public final @Nullable Function1<
             ? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
         callback;
+    public final @Nullable Function1<
+            ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>, @NotNull Unit>
+        idsCallback;
 
     PendingCallState(
         @Nullable ImageSelectionOptions imageOptions,
         @Nullable VideoSelectionOptions videoOptions,
-        @NonNull
+        @Nullable
             Function1<
                     ? super @NotNull Result<? extends @NotNull List<@NotNull String>>,
                     @NotNull Unit>
-                callback) {
+                callback,
+        @Nullable
+            Function1<
+                    ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>,
+                    @NotNull Unit>
+                idsCallback) {
       this.imageOptions = imageOptions;
       this.videoOptions = videoOptions;
       this.callback = callback;
+      this.idsCallback = idsCallback;
     }
   }
 
@@ -220,7 +229,7 @@ public class ImagePickerDelegate
     this.fileProviderName = activity.getPackageName() + ".flutter.image_provider";
     if (callback != null) {
       this.pendingCallState =
-          new PendingCallState(pendingImageOptions, pendingVideoOptions, callback);
+          new PendingCallState(pendingImageOptions, pendingVideoOptions, callback, null);
     }
     this.permissionManager = permissionManager;
     this.fileUriResolver = fileUriResolver;
@@ -336,6 +345,41 @@ public class ImagePickerDelegate
       pickMediaIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, generalOptions.getAllowMultiple());
     }
     activity.startActivityForResult(pickMediaIntent, REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY);
+  }
+
+  public void chooseWithPreselectionFromGallery(
+      @NonNull MediaSelectionOptions options,
+      @NonNull GeneralOptions generalOptions,
+      boolean includeImages,
+      boolean includeVideo,
+      @NonNull List<String> preselectedIds,
+      @NonNull
+          Function1<
+                  ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>,
+                  @NotNull Unit>
+              callback) {
+    if (!setPendingCallState(
+        new PendingCallState(options.getImageSelectionOptions(), null, null, callback))) {
+      finishWithAlreadyActiveError(callback);
+      return;
+    }
+
+    ActivityResultContracts.PickVisualMedia.VisualMediaType mediaType;
+    if (includeImages && includeVideo) {
+      mediaType = ActivityResultContracts.PickVisualMedia.ImageAndVideo.INSTANCE;
+    } else if (includeVideo) {
+      mediaType = ActivityResultContracts.PickVisualMedia.VideoOnly.INSTANCE;
+    } else {
+      mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE;
+    }
+
+    Intent intent =
+        new ActivityResultContracts.PickMultipleVisualMedia(
+                ImagePickerUtils.getLimitFromOption(generalOptions))
+            .createIntent(
+                activity, new PickVisualMediaRequest.Builder().setMediaType(mediaType).build());
+    ImagePickerUtils.putPreselectedUris(intent, preselectedIds);
+    activity.startActivityForResult(intent, REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY);
   }
 
   public void chooseVideoFromGallery(
@@ -744,14 +788,14 @@ public class ImagePickerDelegate
           return null;
         }
         String mimeType = includeMimeType ? activity.getContentResolver().getType(uri) : null;
-        paths.add(new MediaPath(path, mimeType));
+        paths.add(new MediaPath(path, mimeType, uri));
       }
     } else {
       String path = fileUtils.getPathFromUri(activity, uri);
       if (path == null) {
         return null;
       }
-      paths.add(new MediaPath(path, null));
+      paths.add(new MediaPath(path, null, uri));
     }
     return paths;
   }
@@ -792,13 +836,15 @@ public class ImagePickerDelegate
   }
 
   public class MediaPath {
-    public MediaPath(@NonNull String path, @Nullable String mimeType) {
+    public MediaPath(@NonNull String path, @Nullable String mimeType, @NonNull Uri uri) {
       this.path = path;
       this.mimeType = mimeType;
+      this.uri = uri;
     }
 
     final String path;
     final String mimeType;
+    final Uri uri;
 
     public @NonNull String getPath() {
       return path;
@@ -806,6 +852,10 @@ public class ImagePickerDelegate
 
     public @Nullable String getMimeType() {
       return mimeType;
+    }
+
+    public @NonNull Uri getUri() {
+      return uri;
     }
   }
 
@@ -929,6 +979,7 @@ public class ImagePickerDelegate
     }
 
     ArrayList<String> finalPaths = new ArrayList<>();
+    ArrayList<String> uris = new ArrayList<>();
     if (localImageOptions != null) {
       for (int i = 0; i < paths.size(); i++) {
         MediaPath path = paths.get(i);
@@ -937,13 +988,15 @@ public class ImagePickerDelegate
           finalPath = getResizedImagePath(path.path, localImageOptions);
         }
         finalPaths.add(finalPath);
+        uris.add(path.uri.toString());
       }
-      finishWithListSuccess(finalPaths);
+      finishWithListSuccess(finalPaths, uris);
     } else {
       for (int i = 0; i < paths.size(); i++) {
         finalPaths.add(paths.get(i).path);
+        uris.add(paths.get(i).uri.toString());
       }
-      finishWithListSuccess(finalPaths);
+      finishWithListSuccess(finalPaths, uris);
     }
   }
 
@@ -954,11 +1007,15 @@ public class ImagePickerDelegate
           Function1<
                   ? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
               callback) {
+    return setPendingCallState(new PendingCallState(imageOptions, videoOptions, callback, null));
+  }
+
+  private boolean setPendingCallState(@NonNull PendingCallState state) {
     synchronized (pendingCallStateLock) {
       if (pendingCallState != null) {
         return false;
       }
-      pendingCallState = new PendingCallState(imageOptions, videoOptions, callback);
+      pendingCallState = state;
     }
 
     // Clean up cache if a new image picker is launched.
@@ -979,14 +1036,19 @@ public class ImagePickerDelegate
 
     Function1<? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
         callback = null;
+    Function1<? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>, @NotNull Unit>
+        idsCallback = null;
     synchronized (pendingCallStateLock) {
       if (pendingCallState != null) {
         callback = pendingCallState.callback;
+        idsCallback = pendingCallState.idsCallback;
       }
       pendingCallState = null;
     }
 
-    if (callback == null) {
+    if (idsCallback != null) {
+      ResultUtilsKt.completeWithValue(idsCallback, null);
+    } else if (callback == null) {
       // Only save data for later retrieval if something was actually selected.
       if (!pathList.isEmpty()) {
         cache.saveResult(pathList, null, null);
@@ -996,28 +1058,45 @@ public class ImagePickerDelegate
     }
   }
 
-  private void finishWithListSuccess(ArrayList<String> imagePaths) {
+  private void finishWithListSuccess(ArrayList<String> imagePaths, ArrayList<String> uris) {
     Function1<? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
         callback = null;
+    Function1<? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>, @NotNull Unit>
+        idsCallback = null;
     synchronized (pendingCallStateLock) {
       if (pendingCallState != null) {
         callback = pendingCallState.callback;
+        idsCallback = pendingCallState.idsCallback;
       }
       pendingCallState = null;
     }
 
-    if (callback == null) {
+    if (idsCallback != null) {
+      completeWithPickedMedia(idsCallback, imagePaths, uris);
+    } else if (callback == null) {
       cache.saveResult(imagePaths, null, null);
     } else {
       ResultUtilsKt.completeWithValue(callback, imagePaths);
     }
   }
 
-  private void finishWithAlreadyActiveError(
+  private static void completeWithPickedMedia(
       @NonNull
           Function1<
-                  ? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
-              callback) {
+                  ? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>,
+                  @NotNull Unit>
+              callback,
+      @NonNull List<String> paths,
+      @NonNull List<String> uris) {
+    ArrayList<PickedMediaResult> results = new ArrayList<>();
+    for (int i = 0; i < paths.size(); i++) {
+      results.add(new PickedMediaResult(paths.get(i), uris.get(i)));
+    }
+    ResultUtilsKt.completeWithValue(callback, results);
+  }
+
+  private <T> void finishWithAlreadyActiveError(
+      @NonNull Function1<? super @NotNull Result<? extends T>, @NotNull Unit> callback) {
     ResultUtilsKt.completeWithError(
         callback, new FlutterError("already_active", "Image picker is already active", null));
   }
@@ -1025,14 +1104,19 @@ public class ImagePickerDelegate
   private void finishWithError(String errorCode, String errorMessage) {
     Function1<? super @NotNull Result<? extends @NotNull List<@NotNull String>>, @NotNull Unit>
         callback = null;
+    Function1<? super @NotNull Result<? extends List<@NotNull PickedMediaResult>>, @NotNull Unit>
+        idsCallback = null;
     synchronized (pendingCallStateLock) {
       if (pendingCallState != null) {
         callback = pendingCallState.callback;
+        idsCallback = pendingCallState.idsCallback;
       }
       pendingCallState = null;
     }
 
-    if (callback == null) {
+    if (idsCallback != null) {
+      ResultUtilsKt.completeWithError(idsCallback, new FlutterError(errorCode, errorMessage, null));
+    } else if (callback == null) {
       cache.saveResult(null, errorCode, errorMessage);
     } else {
       ResultUtilsKt.completeWithError(callback, new FlutterError(errorCode, errorMessage, null));

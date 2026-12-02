@@ -786,13 +786,86 @@ void main() {
       expect(api.passedRequestFullMetadata, false);
     });
   });
+
+  group('#getMediaWithPreselection', () {
+    test('maps each type to the included media kinds', () async {
+      final expected = <PickerMediaType, (bool, bool)>{
+        PickerMediaType.image: (true, false),
+        PickerMediaType.video: (false, true),
+        PickerMediaType.any: (true, true),
+      };
+      for (final MapEntry<PickerMediaType, (bool, bool)> entry in expected.entries) {
+        await picker.getMediaWithPreselection(options: PreselectionPickerOptions(type: entry.key));
+
+        expect(api.passedSelectionType, _SelectionType.preselection);
+        expect(
+          (api.passedIncludeImages, api.passedIncludeVideo),
+          entry.value,
+          reason: '${entry.key}',
+        );
+      }
+    });
+
+    test('passes the ids, limit, and image options through', () async {
+      await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(
+          type: PickerMediaType.any,
+          preselectedIds: <String>['a', 'b'],
+          limit: 5,
+          imageOptions: ImageOptions(
+            maxWidth: 10.0,
+            maxHeight: 20.0,
+            imageQuality: 70,
+            requestFullMetadata: false,
+          ),
+        ),
+      );
+
+      expect(api.passedPreselectedIds, <String>['a', 'b']);
+      final MediaSelectionOptions? options = api.passedMediaSelectionOptions;
+      expect(options?.limit, 5);
+      expect(options?.maxSize.width, 10);
+      expect(options?.maxSize.height, 20);
+      expect(options?.imageQuality, 70);
+      expect(options?.requestFullMetadata, false);
+      expect(options?.allowMultiple, true);
+    });
+
+    test('maps results to paths with ids', () async {
+      api.preselectionReturnValue = <PickedMediaResult>[
+        PickedMediaResult(path: '/foo.png', id: 'x'),
+        PickedMediaResult(path: '/bar.mov'),
+      ];
+
+      final List<PickedMedia>? result = await picker.getMediaWithPreselection(
+        options: const PreselectionPickerOptions(type: PickerMediaType.any),
+      );
+
+      expect(result!.map((PickedMedia m) => m.file?.path), <String>['/foo.png', '/bar.mov']);
+      expect(result.map((PickedMedia m) => m.id), <String?>['x', null]);
+    });
+
+    test('does not accept an invalid imageQuality argument', () {
+      expect(
+        () => picker.getMediaWithPreselection(
+          options: const PreselectionPickerOptions(
+            type: PickerMediaType.image,
+            imageOptions: ImageOptions(imageQuality: 101),
+          ),
+        ),
+        throwsArgumentError,
+      );
+      expect(api.passedSelectionType, isNull);
+    });
+  });
 }
 
-enum _SelectionType { image, multiImage, media, video, multiVideo }
+enum _SelectionType { image, multiImage, media, video, multiVideo, preselection }
 
 class _FakeImagePickerApi implements ImagePickerApi {
   // The value to return from calls.
   List<String> returnValue = <String>[];
+  List<PickedMediaResult> preselectionReturnValue = <PickedMediaResult>[];
 
   _SelectionType? passedSelectionType;
 
@@ -804,6 +877,9 @@ class _FakeImagePickerApi implements ImagePickerApi {
   int? passedLimit;
   MediaSelectionOptions? passedMediaSelectionOptions;
   int? passedMaxDurationSeconds;
+  bool? passedIncludeImages;
+  bool? passedIncludeVideo;
+  List<String>? passedPreselectedIds;
 
   @override
   Future<String?> pickImage(
@@ -840,6 +916,21 @@ class _FakeImagePickerApi implements ImagePickerApi {
     passedSelectionType = _SelectionType.media;
     passedMediaSelectionOptions = mediaSelectionOptions;
     return returnValue;
+  }
+
+  @override
+  Future<List<PickedMediaResult>?> pickWithPreselection(
+    MediaSelectionOptions options,
+    bool includeImages,
+    bool includeVideo,
+    List<String> preselectedIds,
+  ) async {
+    passedSelectionType = _SelectionType.preselection;
+    passedMediaSelectionOptions = options;
+    passedIncludeImages = includeImages;
+    passedIncludeVideo = includeVideo;
+    passedPreselectedIds = preselectedIds;
+    return preselectionReturnValue;
   }
 
   @override
