@@ -382,12 +382,19 @@ public class ImagePickerDelegate
       mediaType = ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE;
     }
 
-    Intent intent =
-        new ActivityResultContracts.PickMultipleVisualMedia(
-                ImagePickerUtils.getLimitFromOption(generalOptions))
-            .createIntent(
-                activity, new PickVisualMediaRequest.Builder().setMediaType(mediaType).build());
-    ImagePickerUtils.putPreselectedUris(intent, preselectedIds);
+    int limit = ImagePickerUtils.getLimitFromOption(generalOptions);
+    PickVisualMediaRequest request =
+        new PickVisualMediaRequest.Builder().setMediaType(mediaType).build();
+    Intent intent;
+    // PickMultipleVisualMedia needs a limit of at least 2, and preselection needs multi-select.
+    if (limit == 1) {
+      intent = new ActivityResultContracts.PickVisualMedia().createIntent(activity, request);
+    } else {
+      intent =
+          new ActivityResultContracts.PickMultipleVisualMedia(limit)
+              .createIntent(activity, request);
+      ImagePickerUtils.putPreselectedUris(intent, preselectedIds);
+    }
     activity.startActivityForResult(intent, REQUEST_CODE_CHOOSE_MEDIA_FROM_GALLERY);
   }
 

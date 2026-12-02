@@ -368,8 +368,10 @@ class ImagePicker {
   /// (iOS and Android). It must be null or at least 1.
   ///
   /// The `limit` parameter modifies the maximum number of items that can be
-  /// selected. It must be null or at least 2. This value may be ignored by
-  /// platforms that cannot support it.
+  /// selected. It must be null or at least 1. This value may be ignored by
+  /// platforms that cannot support it. With a limit of 1 a single-selection
+  /// picker opens and `preselectedIds` is ignored, because the system pickers
+  /// can't preselect in single selection.
   ///
   /// Returns null if the picker was cancelled; keep the previous selection.
   /// Returns an empty list if the user confirmed with nothing selected

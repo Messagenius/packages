@@ -308,10 +308,13 @@ public final class ImagePickerPlugin: NSObject, FlutterPlugin, ImagePickerApi,
     apply(options, to: context)
     context.includeImages = includeImages
     context.includeVideo = includeVideo
-    context.preselectedIds = preselectedIds
-    // PHPicker rejects more preselected assets than its selection limit.
-    if context.maxItemCount > 0 {
-      context.maxItemCount = max(context.maxItemCount, preselectedIds.count)
+    // PHPicker can't preselect in single selection, and rejects more preselected assets than its
+    // selection limit.
+    if context.maxItemCount != 1 {
+      context.preselectedIds = preselectedIds
+      if context.maxItemCount > 0 {
+        context.maxItemCount = max(context.maxItemCount, preselectedIds.count)
+      }
     }
 
     launchPHPicker(with: context)

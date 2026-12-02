@@ -872,7 +872,7 @@ void main() {
     test('does not accept an invalid limit argument', () {
       expect(
         () => picker.getMediaWithPreselection(
-          options: const PreselectionPickerOptions(type: PickerMediaType.image, limit: 1),
+          options: const PreselectionPickerOptions(type: PickerMediaType.image, limit: 0),
         ),
         throwsArgumentError,
       );

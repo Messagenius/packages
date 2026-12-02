@@ -14,20 +14,20 @@ void main() {
       );
     });
 
-    test('createAndValidate does not throw for limit 2', () {
+    test('createAndValidate does not throw for limit 1', () {
       expect(
-        () => PreselectionPickerOptions.createAndValidate(type: PickerMediaType.image, limit: 2),
+        () => PreselectionPickerOptions.createAndValidate(type: PickerMediaType.image, limit: 1),
         returnsNormally,
       );
     });
 
-    test('createAndValidate throws for limit 1', () {
+    test('createAndValidate throws for limit 0', () {
       expect(
-        () => PreselectionPickerOptions.createAndValidate(type: PickerMediaType.image, limit: 1),
+        () => PreselectionPickerOptions.createAndValidate(type: PickerMediaType.image, limit: 0),
         throwsA(
           isA<ArgumentError>()
               .having((ArgumentError error) => error.name, 'name', 'limit')
-              .having((ArgumentError error) => error.message, 'message', 'cannot be lower than 2'),
+              .having((ArgumentError error) => error.message, 'message', 'cannot be lower than 1'),
         ),
       );
     });

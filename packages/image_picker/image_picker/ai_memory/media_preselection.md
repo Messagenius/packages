@@ -6,7 +6,7 @@
 final List<PickedMedia>? picked = await ImagePicker().pickWithPreselection(
   type: PickerMediaType.any, // image | video | any
   preselectedIds: previousIds,
-  limit: 10, // null or >= 2
+  limit: 10, // null or >= 1; 1 opens a single-selection picker without preselection
   thumbnailMaxSize: 512, // null = no thumbnails
 );
 if (picked == null) return; // cancelled: keep the stored selection
@@ -67,6 +67,7 @@ Web, macOS, Windows and Linux (fallback): only `mimeType`, from `XFile.mimeType`
 
 ## Limitations
 
+- `limit: 1` opens a single-selection picker (Android `PickVisualMedia`, iOS `selectionLimit = 1`) and ignores `preselectedIds`: neither system picker can preselect in single selection, and iOS throws if asked to. The result is still one `PickedMedia` with its `id` and all metadata. The web and desktop fallback uses `getImageFromSource`, `getVideo` or `getMedia(allowMultiple: false)`.
 - No preselection on Android devices below SDK Extension 15 (check with `adb shell getprop build.version.extensions.r`), nor on web or desktop.
 - On Android, if `preselectedIds` is longer than `limit`, the picker's max is raised to the number of IDs (capped at the system max, usually 100) so all of them open selected. The user can then reselect items, or select others, up to that count, so the result can be larger than `limit`. IDs past the system max are not preselected.
 - iOS thumbnails are generated from the saved file, not taken from Photos' cache, because that needs photo-library permission.
