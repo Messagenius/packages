@@ -21,7 +21,7 @@ class PreselectionPickerOptions {
 
   /// Creates an instance with the given options.
   ///
-  /// Throws if limit is lower than 2 or thumbnailMaxSize is lower than 1.
+  /// Throws if limit or thumbnailMaxSize is lower than 1.
   PreselectionPickerOptions.createAndValidate({
     required this.type,
     this.imageOptions = const ImageOptions(),
@@ -29,8 +29,8 @@ class PreselectionPickerOptions {
     this.preselectedIds = const <String>[],
     this.thumbnailMaxSize,
   }) {
-    if (limit != null && limit! < 2) {
-      throw ArgumentError.value(limit, 'limit', 'cannot be lower than 2');
+    if (limit != null && limit! < 1) {
+      throw ArgumentError.value(limit, 'limit', 'cannot be lower than 1');
     }
     if (thumbnailMaxSize != null && thumbnailMaxSize! < 1) {
       throw ArgumentError.value(thumbnailMaxSize, 'thumbnailMaxSize', 'must be positive');
@@ -45,7 +45,8 @@ class PreselectionPickerOptions {
 
   /// The maximum number of items to select.
   ///
-  /// Default null value means no limit.
+  /// Default null value means no limit. A limit of 1 opens a single-selection
+  /// picker, which ignores [preselectedIds].
   /// This value may be ignored by platforms that cannot support it.
   final int? limit;
 

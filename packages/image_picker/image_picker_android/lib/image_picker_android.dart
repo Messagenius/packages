@@ -233,14 +233,15 @@ class ImagePickerAndroid extends ImagePickerPlatform {
   Future<List<PickedMedia>?> getMediaWithPreselection({
     required PreselectionPickerOptions options,
   }) async {
-    final mediaOptions = MediaOptions(
-      imageOptions: options.imageOptions,
-      allowMultiple: true,
-      limit: options.limit,
-    );
+    final int? limit = options.limit;
+    if (limit != null && limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'cannot be lower than 1');
+    }
     final List<PickedMediaResult>? results = await _hostApi.pickWithPreselection(
-      _mediaOptionsToMediaSelectionOptions(mediaOptions),
-      _mediaOptionsToGeneralOptions(mediaOptions)..usePhotoPicker = true,
+      _mediaOptionsToMediaSelectionOptions(
+        MediaOptions(imageOptions: options.imageOptions, allowMultiple: true),
+      ),
+      GeneralOptions(allowMultiple: true, usePhotoPicker: true, limit: limit),
       options.type != PickerMediaType.video,
       options.type != PickerMediaType.image,
       options.preselectedIds,

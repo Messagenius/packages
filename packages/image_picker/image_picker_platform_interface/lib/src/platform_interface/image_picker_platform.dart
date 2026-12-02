@@ -340,27 +340,41 @@ abstract class ImagePickerPlatform extends PlatformInterface {
   /// The items in [PreselectionPickerOptions.preselectedIds] are shown as
   /// already selected where the platform supports it.
   ///
-  /// The default implementation falls back to a normal multi-selection pick,
-  /// ignores the preselected IDs, returns every item with a null id, and
-  /// returns null instead of an empty list.
+  /// The default implementation falls back to a normal pick (single selection
+  /// when the limit is 1), ignores the preselected IDs, returns every item
+  /// with a null id, and returns null instead of an empty list.
   ///
   /// Returns null if the picker was cancelled, and an empty list if the user
   /// confirmed with nothing selected.
   Future<List<PickedMedia>?> getMediaWithPreselection({
     required PreselectionPickerOptions options,
   }) async {
+    final single = options.limit == 1;
+    final ImageOptions imageOptions = options.imageOptions;
     final List<XFile> files = switch (options.type) {
+      PickerMediaType.image when single => <XFile>[
+        ?await getImageFromSource(
+          source: ImageSource.gallery,
+          options: ImagePickerOptions(
+            maxWidth: imageOptions.maxWidth,
+            maxHeight: imageOptions.maxHeight,
+            imageQuality: imageOptions.imageQuality,
+            requestFullMetadata: imageOptions.requestFullMetadata,
+          ),
+        ),
+      ],
       PickerMediaType.image => await getMultiImageWithOptions(
-        options: MultiImagePickerOptions(imageOptions: options.imageOptions, limit: options.limit),
+        options: MultiImagePickerOptions(imageOptions: imageOptions, limit: options.limit),
       ),
+      PickerMediaType.video when single => <XFile>[?await getVideo(source: ImageSource.gallery)],
       PickerMediaType.video => await getMultiVideoWithOptions(
         options: MultiVideoPickerOptions(limit: options.limit),
       ),
       PickerMediaType.any => await getMedia(
         options: MediaOptions(
-          imageOptions: options.imageOptions,
-          allowMultiple: true,
-          limit: options.limit,
+          imageOptions: imageOptions,
+          allowMultiple: !single,
+          limit: single ? null : options.limit,
         ),
       ),
     };

@@ -1157,14 +1157,10 @@ void main() {
         expect(await ImagePicker().pickWithPreselection(type: PickerMediaType.any), same(result));
       });
 
-      test('throws for limit lower than 2', () {
+      test('throws for limit lower than 1', () {
         final picker = ImagePicker();
         expect(
           () => picker.pickWithPreselection(type: PickerMediaType.image, limit: 0),
-          throwsArgumentError,
-        );
-        expect(
-          () => picker.pickWithPreselection(type: PickerMediaType.image, limit: 1),
           throwsArgumentError,
         );
         verifyNever(mockPlatform.getMediaWithPreselection(options: anyNamed('options')));
